@@ -32,11 +32,11 @@ export default {
         body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM + context }] }, contents: msgs, generationConfig: { temperature: 0.4, maxOutputTokens: 800 } })
       });
       const j = await r.json();
-      if (!r.ok) return new Response(JSON.stringify({ error: 'The tutor is busy right now. Please try again in a minute.' }), { status: 502, headers: cors });
+      if (!r.ok) return new Response(JSON.stringify({ error: 'The tutor is busy right now. Please try again in a minute.', detail: (j.error && j.error.message || '').slice(0, 200) }), { status: 502, headers: cors });
       const reply = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
       return new Response(JSON.stringify({ reply: reply || 'Sorry, I could not answer that. Try asking another way.' }), { headers: cors });
     } catch (e) {
-      return new Response(JSON.stringify({ error: 'Something went wrong. Please try again.' }), { status: 500, headers: cors });
+      return new Response(JSON.stringify({ error: 'Something went wrong. Please try again.', detail: String(e && e.message || e).slice(0, 200) }), { status: 500, headers: cors });
     }
   }
 };

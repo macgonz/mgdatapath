@@ -416,9 +416,9 @@
         context: tutorCtx ? `The learner is on task ${tutorCtx.id} "${tutorCtx.t}" (${tutorCtx.tool.name}, week ${tutorCtx.week}). Lesson: ${tutorCtx.l.replace(/<[^>]+>/g, '')} Exercise: ${(tutorCtx.x && tutorCtx.x.ask || '').replace(/<[^>]+>/g, '')}` : '',
         messages: chat.filter(c => !c.wait).slice(-12).map(c => ({ role: c.a ? 'model' : 'user', text: c.t }))
       }) });
-      const j = await r.json();
-      chat.pop(); chat.push({ a: 1, t: j.reply || j.error || 'Sorry, I could not answer that.' });
-    } catch (e) { chat.pop(); chat.push({ a: 1, t: 'I could not reach the tutor. Check your internet connection and try again.' }); }
+      let j = {}; try { j = await r.json(); } catch (e) { }
+      chat.pop(); chat.push({ a: 1, t: j.reply || ((j.error || 'Sorry, I could not answer that.') + (r.ok ? '' : ` (tutor error ${r.status}${j.detail ? ': ' + j.detail : ''})`)) });
+    } catch (e) { chat.pop(); chat.push({ a: 1, t: 'I could not reach the tutor (' + (e.message || 'network error') + '). Check ALLOWED_ORIGIN in Cloudflare and your internet connection.' }); }
     render();
   }
   function bindTutor() {
