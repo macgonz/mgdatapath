@@ -1,0 +1,435 @@
+/* MGDataPath — main app */
+{
+  const TOOLS = window.MG_TOOLS;
+  const ICONS = {
+    excel: '<rect x="6" y="6" width="28" height="28" rx="4" fill="#1d7a46"/><path d="M14 14l12 12M26 14L14 26" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>',
+    sql: '<ellipse cx="20" cy="11" rx="11" ry="4.5" fill="#2563c9"/><path d="M9 11v18c0 2.5 5 4.5 11 4.5s11-2 11-4.5V11" fill="#2563c9"/><path d="M9 17.5c0 2.5 5 4.5 11 4.5s11-2 11-4.5M9 23.5c0 2.5 5 4.5 11 4.5s11-2 11-4.5" fill="none" stroke="#fff" stroke-width="1.6"/>',
+    sheets: '<path d="M10 5h14l8 8v22H10z" fill="#23a566"/><rect x="14" y="17" width="14" height="12" fill="none" stroke="#fff" stroke-width="2"/><path d="M14 23h14M21 17v12" stroke="#fff" stroke-width="2"/>',
+    tableau: '<path d="M20 8v24M8 20h24" stroke="#e8762d" stroke-width="4" stroke-linecap="round"/><path d="M11 10v6M8 13h6M29 24v6M26 27h6M29 10v6M26 13h6M11 24v6M8 27h6" stroke="#2563c9" stroke-width="2.5" stroke-linecap="round"/>',
+    powerbi: '<rect x="9" y="18" width="6" height="14" rx="2" fill="#f2c811"/><rect x="17" y="12" width="6" height="20" rx="2" fill="#e0b000"/><rect x="25" y="6" width="6" height="26" rx="2" fill="#c99700"/>',
+    python: '<path d="M20 6c-6 0-6 3-6 5v3h7v2H11c-3 0-5 2-5 6s2 6 5 6h3v-4c0-3 2-5 5-5h7c2 0 4-2 4-4v-4c0-3-3-5-10-5z" fill="#2f6db5"/><path d="M20 34c6 0 6-3 6-5v-3h-7v-2h10c3 0 5-2 5-6s-2-6-5-6h-3v4c0 3-2 5-5 5h-7c-2 0-4 2-4 4v4c0 3 3 5 10 5z" fill="#f2c811"/>'
+  };
+  const icon = (id, s = 40) => `<svg width="${s}" height="${s}" viewBox="0 0 40 40" aria-hidden="true">${ICONS[id]}</svg>`;
+  const ACCENTS = ['#d6127e', '#2563c9', '#1d7a46', '#e8762d', '#7c3aed', '#0f8b8d', '#c62828', '#a16207'];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const $ = id => document.getElementById(id);
+  const fmt = v => typeof v === 'number' ? (Math.round(v * 100) / 100).toLocaleString('en-US') : v === true ? 'TRUE' : v === false ? 'FALSE' : v;
+
+  /* ---------- course index ---------- */
+  const ALL = [];
+  TOOLS.forEach(tool => tool.tasks.forEach((t, i) => {
+    t.tool = tool; t.idx = i; t.id = ALL.length + 1;
+    t.week = i < tool.split[0] ? tool.weeks[0] : tool.weeks[1];
+    ALL.push(t);
+  }));
+  const TOTAL = ALL.length;
+  const weekTasks = w => ALL.filter(t => t.week === w);
+  const toolOfWeek = w => TOOLS.find(t => t.weeks.includes(w));
+
+  /* ---------- state ---------- */
+  const KEY = 'mgdatapath-v1';
+  const blank = () => ({ done: {}, xp: 0, name: '', accent: ACCENTS[0], theme: 'auto', free: false, days: [], backups: [], drafts: {} });
+  let S = blank();
+  try { const r = localStorage.getItem(KEY); if (r) S = Object.assign(blank(), JSON.parse(r)); } catch (e) { }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
+  const today = () => new Date().toISOString().slice(0, 10);
+  function autoBackup() {
+    const snap = { t: new Date().toISOString(), done: Object.assign({}, S.done), xp: S.xp };
+    const last = S.backups[0];
+    if (last && last.t.slice(0, 13) === snap.t.slice(0, 13)) S.backups[0] = snap; else S.backups.unshift(snap);
+    S.backups = S.backups.slice(0, 7);
+  }
+  function streak() {
+    const set = new Set(S.days); let n = 0; const d = new Date();
+    if (!set.has(today())) d.setDate(d.getDate() - 1);
+    while (set.has(d.toISOString().slice(0, 10))) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+  const doneCount = list => list.filter(t => S.done[t.id]).length;
+  const weekDone = w => doneCount(weekTasks(w)) === weekTasks(w).length;
+  const unlocked = w => S.free || w === 1 || weekDone(w - 1);
+  const currentWeek = () => { for (let w = 1; w <= 12; w++) if (!weekDone(w)) return w; return 12; };
+  const toolDone = tool => tool.tasks.every(t => S.done[t.id]);
+  function applyLook() {
+    document.documentElement.style.setProperty('--route', S.accent);
+    if (S.theme === 'auto') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', S.theme);
+  }
+  function complete(t) {
+    if (S.done[t.id]) return false;
+    S.done[t.id] = 1; S.xp += t.project ? 50 : 20;
+    if (!S.days.includes(today())) S.days.push(today());
+    S.days = S.days.slice(-400);
+    autoBackup(); save(); return true;
+  }
+
+  /* ---------- views ---------- */
+  function pathView() {
+    const d = doneCount(ALL), cw = currentWeek(), next = weekTasks(cw).find(t => !S.done[t.id]);
+    return `<h1>${S.name ? 'Welcome back, ' + esc(S.name.split(' ')[0]) : 'Your 12-week data path'}</h1>
+    <p class="sub">Six tools, ${TOTAL} hands-on tasks — from spreadsheets to Python.</p>
+    <div class="bar" aria-label="Overall progress"><i style="width:${d / TOTAL * 100}%"></i></div>
+    <div class="sum"><div><b>${d}</b><span>of ${TOTAL} tasks</span></div><div><b>${cw}</b><span>current week</span></div><div><b>${S.xp}</b><span>XP earned</span></div><div><b>${streak()}</b><span>day streak</span></div></div>
+    ${next ? `<a class="cta" href="#task-${next.id}"><span>${icon(next.tool.id, 36)}</span><div><b>${esc(next.t)}</b><span>Week ${next.week} · ${next.tool.name} · task ${next.id}</span></div><span class="go">${d ? 'Continue' : 'Start'}</span></a>` : `<a class="cta" href="#cert-all"><div><b>Course complete!</b><span>View your certificate</span></div><span class="go">Open</span></a>`}
+    <div class="route">${TOOLS.map(tool => {
+      const n = doneCount(tool.tasks), full = n === tool.tasks.length;
+      return `<div class="stn${full ? ' full' : ''}"><div class="row"><div class="ic">${icon(tool.id)}</div>
+      <div><h3>${tool.name}</h3><div class="meta">Week ${tool.weeks[0]}–${tool.weeks[1]} · ${tool.tasks.length} tasks</div></div>
+      <span class="pct">${n}/${tool.tasks.length}</span></div>
+      <div class="bar"><i style="width:${n / tool.tasks.length * 100}%;background:${tool.color}"></i></div>
+      <div class="wks">${tool.weeks.map((w, i) => `<a href="#week-${w}" class="${unlocked(w) ? '' : 'lock'}">Week ${w}<small>${unlocked(w) ? doneCount(weekTasks(w)) + '/' + tool.split[i] : 'Locked'}</small></a>`).join('')}</div>
+      ${full ? `<a class="cert-link" href="#cert-${tool.id}">View ${tool.name} certificate →</a>` : ''}</div>`;
+    }).join('')}</div>`;
+  }
+
+  function weekView(w) {
+    const tool = toolOfWeek(w), list = weekTasks(w), open = unlocked(w), wi = tool.weeks.indexOf(w);
+    return `<div class="chips" role="tablist" aria-label="Weeks">${Array.from({ length: 12 }, (_, i) => i + 1).map(n => `<a href="#week-${n}" class="${n === w ? 'on' : weekDone(n) ? 'dn' : unlocked(n) ? '' : 'lk'}" aria-label="Week ${n}">${n}</a>`).join('')}</div>
+    <div class="eyebrow">Week ${w} of 12</div>
+    <h1>${tool.name} · ${wi === 0 ? 'part 1' : 'part 2'}</h1>
+    <p class="sub">${esc(tool.blurb[wi])} ${list.length} tasks.</p>
+    <div class="bar"><i style="width:${doneCount(list) / list.length * 100}%;background:${tool.color}"></i></div>
+    ${open ? '' : `<div class="lockbox"><b>This week is locked.</b><p>Finish week ${w - 1} first, or switch on <a href="#profile">free mode</a> to open everything.</p></div>`}
+    <ol class="tl" style="margin-top:14px">${list.map(t => {
+      const inner = `<span class="num">${S.done[t.id] ? '✓' : t.id}</span><span class="t">${esc(t.t)}</span><span class="k">${S.done[t.id] ? 'Done' : (t.project ? '+50 XP' : '+20 XP')}</span>`;
+      return `<li class="${S.done[t.id] ? 'done' : ''}">${open ? `<a href="#task-${t.id}">${inner}</a>` : `<div style="opacity:.6">${inner}</div>`}</li>`;
+    }).join('')}</ol>
+    ${weekDone(w) && w < 12 ? `<a class="btn" href="#week-${w + 1}">Go to week ${w + 1} →</a>` : ''}`;
+  }
+
+  const KIND = { f: 'Try it in the sheet', s: 'Write the query', p: 'Write the code', c: 'Build the chart', d: 'Do it on your computer' };
+  function taskView(t) {
+    if (!unlocked(t.week)) return `<h1>Task ${t.id} is locked</h1><p>Finish week ${t.week - 1} first, or turn on free mode in <a href="#profile">Me</a>.</p><a class="btn" href="#week-${currentWeek()}">Go to my current week</a>`;
+    const x = t.x, prev = ALL[t.id - 2], next = ALL[t.id];
+    let ex = '';
+    if (x) {
+      ex = `<div class="card" id="ex"><div class="step">${KIND[x.k]}</div>${x.ask ? `<p>${x.ask}</p>` : ''}`;
+      if (x.k === 'f') ex += `<div class="sheet" id="sheet"></div>
+        <div class="fbar"><label for="f">${x.cell}</label><input id="f" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="=" aria-label="Formula for ${x.cell}"></div>
+        <div class="btns"><button class="btn" id="run">Check</button><button class="btn ghost hidden" id="show">Show answer</button></div>`;
+      if (x.k === 's') ex += `<details class="schema"><summary>Database tables</summary><ul>
+        <li><b>menu</b>(item_id, item, category, price)</li><li><b>branches</b>(branch_id, name, city, opened)</li>
+        <li><b>staff</b>(staff_id, name, branch_id, role, salary, manager_id)</li><li><b>sales</b>(sale_id, sale_date, branch_id, item_id, qty, staff_id)</li></ul></details>
+        <textarea class="code" id="code" spellcheck="false" aria-label="SQL query" placeholder="SELECT …">${esc(S.drafts[t.id] || '')}</textarea>
+        <div class="btns"><button class="btn" id="run">Run &amp; check</button><button class="btn ghost hidden" id="show">Show answer</button></div><p class="note">Tip: Ctrl+Enter runs. The database resets on every run.</p>`;
+      if (x.k === 'p') ex += `<textarea class="code" id="code" spellcheck="false" aria-label="Python code" style="min-height:200px">${esc(S.drafts[t.id] || x.code || '')}</textarea>
+        <div class="btns"><button class="btn" id="run">Run &amp; check</button><button class="btn ghost" id="reset">Reset code</button><button class="btn ghost hidden" id="show">Show answer</button></div><p class="note">Tip: Ctrl+Enter runs. <code>cafe.csv</code> (120 sales) is ready to open.</p>`;
+      if (x.k === 'c') ex += `<div class="pick">
+        <label>Chart type<select id="ct"><option value="">Choose…</option><option value="bar">Bar</option><option value="line">Line</option><option value="pie">Pie</option></select></label>
+        <label>Group by<select id="cd"><option value="">Choose…</option><option value="category">Category</option><option value="branch">Branch</option><option value="item">Item</option><option value="month">Month</option></select></label>
+        <label>Value<select id="cm"><option value="">Choose…</option><option value="revenue">Revenue (฿)</option><option value="qty">Cups sold</option><option value="orders">Orders</option></select></label></div>
+        <div class="chart" id="chart"><p class="note">Pick a chart type, a field to group by and a value.</p></div>
+        <div class="btns"><button class="btn" id="run">Check my chart</button></div>`;
+      if (x.k === 'd') ex += `<p class="note">Practice data: <a href="data/cafe_sales.csv" download>café sales CSV (120 rows)</a> · <a href="data/cafe.sql" download>SQL version</a></p>
+        <ul class="checks">${x.steps.map((s, i) => `<li><label><input type="checkbox" data-i="${i}"><span>${esc(s)}</span></label></li>`).join('')}</ul>`;
+      ex += `<div class="msg" id="m" role="status"></div><div id="res"></div></div>`;
+    }
+    const q = t.q;
+    return `<div class="crumbs"><a href="#week-${t.week}">← Week ${t.week} · ${t.tool.name}</a><a href="#tutor" id="askT">Ask the tutor</a></div>
+    <div class="eyebrow">Task ${t.id} of ${TOTAL}${t.project ? ' · Project' : ''}</div>
+    <h1>${esc(t.t)}</h1>
+    ${S.done[t.id] ? '<div class="done-banner">✓ You have completed this task. Practise again any time.</div>' : ''}
+    <div class="card"><div class="step">Learn</div><div>${t.l}</div></div>
+    ${ex}
+    <div class="card ${x && !S.done[t.id] ? 'hidden' : ''}" id="quiz"><div class="step">Quick check</div><p><b>${esc(q[0])}</b></p>
+      <div class="opts">${q[1].map((o, i) => `<button data-i="${i}">${esc(o)}</button>`).join('')}</div>
+      <div class="msg" id="qm" role="status"></div>
+      <div class="btns hidden" id="fin"><button class="btn" id="next">${next ? 'Complete · next task →' : 'Finish the course'}</button></div></div>
+    <div class="crumbs">${prev ? `<a href="#task-${prev.id}">← ${prev.id}. ${esc(prev.t)}</a>` : '<span></span>'}${next && (S.done[t.id] || S.free) ? `<a href="#task-${next.id}">${next.id}. ${esc(next.t)} →</a>` : ''}</div>`;
+  }
+
+  function showQuiz() { const q = $('quiz'); q.classList.remove('hidden'); q.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }
+  const msg = (cls, text) => { const m = $('m'); m.className = 'msg ' + cls; m.textContent = text; };
+
+  function sheetHTML(cells, tgt, hits) {
+    const keys = Object.keys(cells).concat(tgt);
+    const maxR = Math.max(12, ...keys.map(k => +k.match(/\d+/)[0]));
+    let h = '<table><thead><tr><th></th>' + 'ABCDEFGH'.split('').map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>';
+    for (let r = 1; r <= maxR; r++) {
+      h += `<tr><th>${r}</th>`;
+      for (const c of 'ABCDEFGH') {
+        const k = c + r, v = cells[k];
+        const cls = [typeof v === 'string' ? 'txt' : '', k === tgt ? 'tgt' : '', hits.includes(k) ? 'hit' : ''].join(' ').trim();
+        h += `<td class="${cls}">${v === undefined ? '' : esc(fmt(v))}</td>`;
+      }
+      h += '</tr>';
+    }
+    return h + '</tbody></table>';
+  }
+
+  function bindTask(t) {
+    const x = t.x;
+    $('askT').onclick = () => { tutorCtx = t; };
+    let tries = 0;
+    const passed = () => { if (!$('quiz').classList.contains('hidden')) return; showQuiz(); };
+    const showBtn = () => { tries++; if (tries >= 2 && $('show')) $('show').classList.remove('hidden'); };
+    if (x && x.k === 'f') {
+      const E = window.MGEngine, cells = Object.assign({}, E.GRID, x.cells || {});
+      const paintSheet = (c, hits) => { const sh = $('sheet'); sh.innerHTML = sheetHTML(c, x.cell, hits); const td = sh.querySelector('.tgt'); if (td) sh.scrollLeft = Math.max(0, td.offsetLeft - sh.clientWidth / 2 + td.offsetWidth / 2); };
+      paintSheet(cells, []);
+      const want = E.run(x.sol, cells).v, f = $('f');
+      const check = () => {
+        try {
+          const { v, hits } = E.run(f.value, cells);
+          paintSheet(Object.assign({}, cells, { [x.cell]: v }), hits);
+          const same = typeof want === 'number' ? typeof v === 'number' && Math.abs(v - want) < 1e-6 : E.toStr(v) === E.toStr(want);
+          const shape = !x.need || new RegExp(x.need).test(f.value.toUpperCase().replace(/\s+/g, ''));
+          if (same && shape) { msg('ok', `Correct — ${x.cell} = ${fmt(v)}. Now a quick check.`); passed(); }
+          else if (same) { msg('bad', 'Right answer, but use the method from the lesson so the formula keeps working when data changes.'); showBtn(); }
+          else { msg('bad', `That gives ${fmt(v)}. Not quite — read the task again and try once more.`); showBtn(); }
+        } catch (e) { msg('bad', e.message); showBtn(); }
+      };
+      $('run').onclick = check; f.onkeydown = e => { if (e.key === 'Enter') check(); };
+      $('show').onclick = () => { f.value = x.sol; msg('', 'Here is one correct answer. Press Check to see it work.'); };
+    }
+    if (x && (x.k === 's' || x.k === 'p')) {
+      const ta = $('code');
+      ta.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { e.preventDefault(); const s = ta.selectionStart; ta.setRangeText('    ', s, ta.selectionEnd, 'end'); }
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('run').click(); }
+      });
+      ta.addEventListener('input', () => { S.drafts[t.id] = ta.value; save(); });
+      $('show').onclick = () => { ta.value = x.sol; S.drafts[t.id] = ta.value; save(); msg('', 'Here is one correct answer. Run it, then try to rewrite it yourself.'); };
+      if ($('reset')) $('reset').onclick = () => { ta.value = x.code || ''; delete S.drafts[t.id]; save(); };
+      const run = $('run');
+      run.onclick = async () => {
+        run.disabled = true; $('res').innerHTML = '';
+        try {
+          if (x.k === 's') {
+            const mine = await window.MGRun.runSql(ta.value, x.after, s => msg('', s));
+            const sol = await window.MGRun.runSql(x.sol, x.after);
+            $('res').innerHTML = resultTable(mine);
+            if (window.MGRun.sameResult(mine, sol, x.ord)) { msg('ok', `Correct — ${mine.rows.length} row${mine.rows.length === 1 ? '' : 's'}. Now a quick check.`); passed(); }
+            else {
+              const hint = mine.cols.length !== sol.cols.length ? `Expected ${sol.cols.length} column${sol.cols.length > 1 ? 's' : ''}, you returned ${mine.cols.length}.` : mine.rows.length !== sol.rows.length ? `Expected ${sol.rows.length} rows, you returned ${mine.rows.length}.` : x.ord ? 'Right size, but some values or the order differ.' : 'Right size, but some values differ.';
+              msg('bad', 'Not quite. ' + hint); showBtn();
+            }
+          } else {
+            const r = await window.MGRun.runPython(ta.value, x.chk, s => msg('', s));
+            $('res').innerHTML = `<div class="out${r.error ? ' err' : ''}">${esc(r.error ? (r.out ? r.out + '\n' : '') + r.error : (r.out || '(no output)'))}${r.imgs.map(b => `<img alt="Your chart" src="data:image/png;base64,${b}">`).join('')}</div>`;
+            const ok = !r.error && (x.chk ? r.pass : x.out ? r.out.trim() === x.out : true);
+            if (ok) { msg('ok', 'Correct! Now a quick check.'); passed(); }
+            else { msg('bad', r.error ? 'Your code has an error — read the message below.' : 'It ran, but the result is not what the task asks for yet.'); showBtn(); }
+          }
+        } catch (e) { msg('bad', (x.k === 's' ? 'SQL error: ' : '') + e.message); showBtn(); }
+        run.disabled = false;
+      };
+    }
+    if (x && x.k === 'c') {
+      const draw = () => drawChart($('ct').value, $('cd').value, $('cm').value);
+      ['ct', 'cd', 'cm'].forEach(id => $(id).onchange = draw);
+      $('run').onclick = () => {
+        const c = { type: $('ct').value, dim: $('cd').value, m: $('cm').value }, w = x.want;
+        if (!c.type || !c.dim || !c.m) return msg('bad', 'Choose all three options first.');
+        const bad = [];
+        if (c.dim !== w.dim) bad.push('Check what you group by — what is the question comparing?');
+        if (c.m !== w.m) bad.push('Check the value — revenue is money, cups is quantity, orders counts sales.');
+        if (c.type !== w.type) bad.push({ bar: 'Comparing or ranking groups? A bar chart is clearest.', line: 'Showing change over time? Use a line.', pie: 'Showing parts of a whole? This is the rare case for a pie.' }[w.type]);
+        if (!bad.length) { msg('ok', 'Spot on — that chart answers the question. Now a quick check.'); passed(); }
+        else { msg('bad', bad.join('\n')); }
+      };
+    }
+    if (x && x.k === 'd') {
+      const boxes = [...document.querySelectorAll('.checks input')];
+      const key = 'steps' + t.id; const saved = (S.drafts[key] || '').split(',');
+      boxes.forEach(b => { b.checked = saved.includes(b.dataset.i); });
+      const upd = () => {
+        S.drafts[key] = boxes.filter(b => b.checked).map(b => b.dataset.i).join(','); save();
+        if (boxes.every(b => b.checked)) { msg('ok', 'All steps done. Now a quick check.'); passed(); }
+        else msg('', `${boxes.filter(b => b.checked).length} of ${boxes.length} steps ticked.`);
+      };
+      boxes.forEach(b => b.onchange = upd);
+      if (boxes.every(b => b.checked)) passed();
+    }
+    document.querySelectorAll('#quiz .opts button').forEach(b => b.onclick = () => {
+      const i = +b.dataset.i, qm = $('qm');
+      document.querySelectorAll('#quiz .opts button').forEach(o => o.classList.remove('right', 'wrong'));
+      if (i === t.q[2]) { b.classList.add('right'); qm.className = 'msg ok'; qm.textContent = 'Yes! ' + t.q[3]; $('fin').classList.remove('hidden'); }
+      else { b.classList.add('wrong'); qm.className = 'msg bad'; qm.textContent = 'Not quite — have another go.'; }
+    });
+    $('next').onclick = () => {
+      const fresh = complete(t); updateTop();
+      const nx = ALL[t.id];
+      if (fresh && toolDone(t.tool)) { location.hash = '#cert-' + t.tool.id; return; }
+      location.hash = nx ? (unlocked(nx.week) ? '#task-' + nx.id : '#week-' + t.week) : '#cert-all';
+    };
+  }
+
+  function resultTable(r) {
+    if (!r.cols.length) return '<p class="note">The query ran but returned no table.</p>';
+    const shown = r.rows.slice(0, 200);
+    return `<div class="res"><table><thead><tr>${r.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${shown.map(row => `<tr>${row.map(v => `<td class="${typeof v === 'number' ? 'n' : ''}">${v == null ? '<i>NULL</i>' : esc(typeof v === 'number' ? Math.round(v * 100) / 100 : v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="note">${r.rows.length} row${r.rows.length === 1 ? '' : 's'}${r.rows.length > 200 ? ' (first 200 shown)' : ''}</p>`;
+  }
+
+  let chartRO = null;
+  function drawChart(type, dim, m) {
+    const box = $('chart'); if (chartRO) { chartRO.disconnect(); chartRO = null; }
+    if (!type || !dim || !m) { box.innerHTML = '<p class="note">Pick a chart type, a field to group by and a value.</p>'; return; }
+    const data = window.MGRun.aggregate(dim, m), max = Math.max(...data.map(d => d.v));
+    const lab = { revenue: 'Revenue (฿)', qty: 'Cups sold', orders: 'Orders' }[m];
+    const num = v => Math.round(v).toLocaleString('en-US');
+    if (type === 'bar') { box.innerHTML = `<p class="note">${lab} by ${dim}</p>` + data.map(d => `<div class="hb"><span>${esc(d.k)}</span><i style="width:${d.v / max * 100}%"></i><b>${num(d.v)}</b></div>`).join(''); return; }
+    box.innerHTML = `<p class="note">${lab} by ${dim}</p><svg id="csvg" role="img" aria-label="${type} chart of ${lab} by ${dim}"></svg>`;
+    const s = $('csvg');
+    const paint = () => {
+      const W = s.clientWidth || 600, H = s.clientHeight || 280, css = getComputedStyle(document.documentElement);
+      const route = css.getPropertyValue('--route').trim(), ink = css.getPropertyValue('--mute').trim() || '#52646d';
+      if (type === 'line') {
+        const L = 56, R = 16, T = 16, B = 34, n = data.length;
+        const X = i => L + (n === 1 ? (W - L - R) / 2 : i * (W - L - R) / (n - 1)), Y = v => T + (1 - v / max) * (H - T - B);
+        let g = `<line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" stroke="${ink}" opacity=".4"/>`;
+        [0, .5, 1].forEach(f => { g += `<text x="${L - 8}" y="${Y(max * f) + 4}" text-anchor="end" font-size="12" fill="${ink}">${num(max * f)}</text>`; });
+        g += `<polyline fill="none" stroke="${route}" stroke-width="3" points="${data.map((d, i) => X(i) + ',' + Y(d.v)).join(' ')}"/>`;
+        data.forEach((d, i) => { g += `<circle cx="${X(i)}" cy="${Y(d.v)}" r="5" fill="${route}"/>`; if (W > 420 || n < 8) g += `<text x="${X(i)}" y="${H - 12}" text-anchor="middle" font-size="12" fill="${ink}">${esc(d.k)}</text>`; });
+        s.innerHTML = g; return;
+      }
+      const tot = data.reduce((a, d) => a + d.v, 0), r = Math.min(H / 2 - 10, W / 4), cx = Math.min(r + 10, W / 2), cy = H / 2;
+      const pal = [route, '#2563c9', '#1d7a46', '#e8762d', '#7c3aed', '#0f8b8d', '#a16207', '#64748b', '#c62828', '#0ea5e9', '#84cc16'];
+      let a0 = -Math.PI / 2, g = '';
+      data.forEach((d, i) => {
+        const a1 = a0 + d.v / tot * Math.PI * 2, large = a1 - a0 > Math.PI ? 1 : 0;
+        g += data.length === 1 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${pal[0]}"/>` : `<path d="M${cx},${cy} L${cx + r * Math.cos(a0)},${cy + r * Math.sin(a0)} A${r},${r} 0 ${large} 1 ${cx + r * Math.cos(a1)},${cy + r * Math.sin(a1)} Z" fill="${pal[i % pal.length]}" stroke="var(--card)" stroke-width="2"/>`;
+        a0 = a1;
+      });
+      const lx = cx + r + 20;
+      data.slice(0, 11).forEach((d, i) => { g += `<rect x="${lx}" y="${16 + i * 22}" width="12" height="12" rx="2" fill="${pal[i % pal.length]}"/><text x="${lx + 18}" y="${26 + i * 22}" font-size="13" fill="currentColor">${esc(d.k)} · ${Math.round(d.v / tot * 100)}%</text>`; });
+      s.innerHTML = g;
+    };
+    paint(); chartRO = new ResizeObserver(paint); chartRO.observe(s);
+  }
+
+  /* ---------- tutor ---------- */
+  let tutorCtx = null;
+  const chat = [{ a: 1, t: "Hi! I'm your MGDataPath tutor. Ask me anything about Excel, SQL, Google Sheets, Tableau, Power BI or Python — or paste an error message and I'll explain it." }];
+  const OFFLINE = [
+    [/xlookup|vlookup|lookup|index|match/, 'XLOOKUP finds a value in one column and returns the matching value from another:\n=XLOOKUP("Mocha", A2:A11, C2:C11) → 75\nAdd a 4th argument for "not found" text.'],
+    [/\$|absolute/, 'A $ locks a reference so it does not move when copied. =C2*$H$1 always uses H1.'],
+    [/join/, 'A JOIN combines tables on a shared key:\nSELECT s.qty, m.item FROM sales s JOIN menu m ON s.item_id = m.item_id;\nLEFT JOIN keeps every row from the left table.'],
+    [/group/, 'GROUP BY runs an aggregate per group:\nSELECT branch_id, SUM(qty) FROM sales GROUP BY branch_id;\nIn pandas: df.groupby("branch")["qty"].sum()'],
+    [/pandas|dataframe|python/, 'Load data with pandas:\nimport pandas as pd\ndf = pd.read_csv("cafe.csv")\nprint(df.head())'],
+    [/dax|calculate|power bi/, 'CALCULATE changes the filter of a measure:\nSilom revenue = CALCULATE([Revenue], Sales[branch] = "Silom")'],
+    [/tableau|lod|fixed/, 'In Tableau, dimensions (blue) group, measures (green) are added up. {FIXED [branch] : SUM([total])} computes per branch regardless of the view.']
+  ];
+  function tutorView() {
+    const live = !!(window.MG_CONFIG && window.MG_CONFIG.tutorUrl);
+    return `<h1>AI tutor</h1>
+    <p class="sub">Stuck? Ask in plain English. ${live ? '' : '<br><span class="note">The live AI tutor is not connected yet, so you will get short built-in answers.</span>'}</p>
+    ${tutorCtx ? `<div class="ctx"><span>About task ${tutorCtx.id}: <b>${esc(tutorCtx.t)}</b></span><button id="clrctx" aria-label="Remove task context">✕</button></div>` : ''}
+    <div class="chat" id="chat" aria-live="polite">${chat.map(c => `<div class="b ${c.a ? 'ai' : 'me'}${c.wait ? ' wait' : ''}">${esc(c.t)}</div>`).join('')}</div>
+    ${chat.length < 2 ? `<div class="qchips">${(tutorCtx ? ['Explain this task more simply', 'Give me a hint, not the answer', 'Show another example'] : ['What does $ do in a formula?', 'LEFT JOIN vs INNER JOIN?', 'How do I start with pandas?', 'Bar or line chart?']).map(q => `<button>${q}</button>`).join('')}</div>` : ''}
+    <form class="ask" id="ask"><textarea id="q" rows="1" placeholder="Ask about Excel, SQL, Python…" aria-label="Your question"></textarea><button class="btn">Send</button></form>`;
+  }
+  async function askTutor(text) {
+    chat.push({ a: 0, t: text });
+    const url = window.MG_CONFIG && window.MG_CONFIG.tutorUrl;
+    if (!url) {
+      const l = text.toLowerCase(), hit = OFFLINE.find(r => r[0].test(l));
+      chat.push({ a: 1, t: hit ? hit[1] : 'Good question! The live AI tutor will answer this once it is connected. For now, re-read the lesson card or try the "Show answer" button after two attempts.' });
+      return render();
+    }
+    chat.push({ a: 1, t: 'Thinking…', wait: true }); render();
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        context: tutorCtx ? `The learner is on task ${tutorCtx.id} "${tutorCtx.t}" (${tutorCtx.tool.name}, week ${tutorCtx.week}). Lesson: ${tutorCtx.l.replace(/<[^>]+>/g, '')} Exercise: ${(tutorCtx.x && tutorCtx.x.ask || '').replace(/<[^>]+>/g, '')}` : '',
+        messages: chat.filter(c => !c.wait).slice(-12).map(c => ({ role: c.a ? 'model' : 'user', text: c.t }))
+      }) });
+      const j = await r.json();
+      chat.pop(); chat.push({ a: 1, t: j.reply || j.error || 'Sorry, I could not answer that.' });
+    } catch (e) { chat.pop(); chat.push({ a: 1, t: 'I could not reach the tutor. Check your internet connection and try again.' }); }
+    render();
+  }
+  function bindTutor() {
+    const send = v => { if (v.trim()) askTutor(v.trim()); };
+    $('ask').onsubmit = e => { e.preventDefault(); send($('q').value); };
+    $('q').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send($('q').value); } };
+    document.querySelectorAll('.qchips button').forEach(b => b.onclick = () => send(b.textContent));
+    if ($('clrctx')) $('clrctx').onclick = () => { tutorCtx = null; render(); };
+  }
+
+  /* ---------- profile / settings ---------- */
+  function profileView() {
+    return `<h1>Me</h1>
+    <div class="card"><div class="step">Your name (for certificates)</div>
+      <div class="field"><input type="text" id="nm" value="${esc(S.name)}" placeholder="Your full name" autocomplete="name"></div></div>
+    <div class="card"><div class="step">Look</div>
+      <div class="seg" id="th">${['auto', 'light', 'dark'].map(v => `<button data-v="${v}" class="${S.theme === v ? 'on' : ''}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div>
+      <p class="note" style="margin-top:12px">Accent colour</p>
+      <div class="swatches">${ACCENTS.map(c => `<button data-c="${c}" class="${S.accent === c ? 'on' : ''}" style="background:${c}" aria-label="Accent ${c}"></button>`).join('')}</div></div>
+    <div class="card"><div class="step">Learning</div>
+      <label class="toggle"><input type="checkbox" id="free" ${S.free ? 'checked' : ''}> Free mode — open every week without finishing the one before</label></div>
+    <div class="card"><div class="step">Backup and restore</div>
+      <p class="note">Progress is saved in this browser. Download a backup to move it to another device.</p>
+      <div class="btns"><a class="btn" id="dl" download="mgdatapath-backup.json" href="#">Download backup</a><button class="btn ghost" id="cp">Copy backup text</button></div>
+      <div class="field"><label for="up" class="note">Restore from a backup file</label><input type="file" id="up" accept=".json,application/json"></div>
+      <div class="field"><label for="paste" class="note">…or paste backup text</label><textarea id="paste" rows="3"></textarea><button class="btn ghost small" id="pr" style="justify-self:start">Restore pasted text</button></div>
+      <p class="note">Automatic backups (taken when you complete tasks):</p>
+      <ul class="log">${S.backups.length ? S.backups.map((b, i) => `<li><span>${new Date(b.t).toLocaleString()} · ${Object.keys(b.done).length} tasks · ${b.xp} XP</span><button class="btn ghost small" data-b="${i}">Restore</button></li>`).join('') : '<li>No automatic backups yet.</li>'}</ul>
+      <div class="msg" id="m" role="status"></div></div>
+    <div class="card"><div class="step">Start over</div><button class="btn ghost" id="rs">Reset all progress</button></div>
+    <p class="note">MGDataPath · ${TOTAL} tasks · created by macgon.</p>`;
+  }
+  function confirmBox(text, onYes) {
+    const d = document.createElement('div'); d.className = 'modal';
+    d.innerHTML = `<div role="dialog" aria-modal="true"><p><b>${esc(text)}</b></p><div class="btns"><button class="btn" id="yes">Yes</button><button class="btn ghost" id="no">Cancel</button></div></div>`;
+    document.body.appendChild(d); d.querySelector('#no').focus();
+    d.querySelector('#no').onclick = () => d.remove();
+    d.querySelector('#yes').onclick = () => { d.remove(); onYes(); };
+  }
+  function restoreFrom(obj) {
+    if (!obj || typeof obj.done !== 'object') throw new Error('bad');
+    S = Object.assign(blank(), S, { done: obj.done, xp: +obj.xp || 0, name: obj.name ?? S.name, days: obj.days || S.days });
+    save(); applyLook(); updateTop(); render(); msg('ok', 'Progress restored.');
+  }
+  function bindProfile() {
+    $('nm').oninput = e => { S.name = e.target.value; save(); };
+    document.querySelectorAll('#th button').forEach(b => b.onclick = () => { S.theme = b.dataset.v; save(); applyLook(); render(); });
+    document.querySelectorAll('.swatches button').forEach(b => b.onclick = () => { S.accent = b.dataset.c; save(); applyLook(); render(); });
+    $('free').onchange = e => { S.free = e.target.checked; save(); };
+    const data = () => JSON.stringify({ app: 'MGDataPath', v: 1, saved: new Date().toISOString(), done: S.done, xp: S.xp, name: S.name, days: S.days });
+    $('dl').onclick = () => { $('dl').href = URL.createObjectURL(new Blob([data()], { type: 'application/json' })); };
+    $('cp').onclick = async () => { try { await navigator.clipboard.writeText(data()); msg('ok', 'Backup copied. Paste it somewhere safe.'); } catch (e) { $('paste').value = data(); msg('', 'Copying is blocked here — the backup text is in the box below; select and copy it.'); } };
+    $('up').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { restoreFrom(JSON.parse(t)); } catch (er) { msg('bad', 'That file is not an MGDataPath backup.'); } }); };
+    $('pr').onclick = () => { try { restoreFrom(JSON.parse($('paste').value)); } catch (e) { msg('bad', 'That text is not an MGDataPath backup.'); } };
+    document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const snap = S.backups[+b.dataset.b]; confirmBox(`Restore progress from ${new Date(snap.t).toLocaleString()}?`, () => restoreFrom(snap)); });
+    $('rs').onclick = () => confirmBox('Delete all progress and XP? Your automatic backups are kept.', () => { const keep = S.backups; S = blank(); S.backups = keep; save(); applyLook(); updateTop(); render(); });
+  }
+
+  /* ---------- certificate ---------- */
+  function certView(id) {
+    const tool = TOOLS.find(t => t.id === id), all = id === 'all';
+    const ok = all ? doneCount(ALL) === TOTAL : tool && toolDone(tool);
+    if (!ok) return `<h1>Not yet!</h1><p>Finish every ${all ? '' : (tool ? tool.name + ' ' : '')}task to unlock this certificate.</p><a class="btn" href="#path">Back to my path</a>`;
+    const latest = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    return `<div class="cert">
+      ${all ? '' : icon(tool.id, 56)}
+      <div class="eyebrow" style="color:#a8551b">Certificate of completion</div>
+      <div class="big">${all ? 'Data Analytics in 12 Weeks' : tool.name}</div>
+      <p>This certifies that</p>
+      <div class="who">${esc(S.name || 'Your name')}</div>
+      <p>completed ${all ? `all ${TOTAL} tasks across Excel, SQL, Google Sheets, Tableau, Power BI and Python` : `all ${tool.tasks.length} ${tool.name} tasks (weeks ${tool.weeks[0]}–${tool.weeks[1]})`} on MGDataPath.</p>
+      <p class="note" style="color:#52646d">${latest} · ${S.xp} XP · MGDataPath by macgon</p></div>
+    ${S.name ? '' : '<p class="note">Add your name in <a href="#profile">Me</a> to personalise this certificate.</p>'}
+    <div class="btns"><button class="btn" id="pt">Print or save as PDF</button><a class="btn ghost" href="#path">Back to my path</a></div><div class="msg" id="m"></div>`;
+  }
+
+  /* ---------- router ---------- */
+  function updateTop() { $('xp').textContent = S.xp; const s = streak(); $('streak').textContent = s ? s + '-day streak ·' : ''; }
+  function render() {
+    const h = location.hash.slice(1) || 'path', v = $('view');
+    let tab = 'path', title = 'MGDataPath — Learn Data Analytics in 12 Weeks', after = null;
+    if (/^task-\d+$/.test(h) && ALL[+h.slice(5) - 1]) { const t = ALL[+h.slice(5) - 1]; v.innerHTML = taskView(t); tab = 'week'; title = `${t.t} · ${t.tool.name} · MGDataPath`; if (unlocked(t.week)) after = () => bindTask(t); }
+    else if (/^week(-\d+)?$/.test(h)) { const w = Math.min(12, Math.max(1, +(h.split('-')[1] || currentWeek()))); v.innerHTML = weekView(w); tab = 'week'; title = `Week ${w} · ${toolOfWeek(w).name} · MGDataPath`; }
+    else if (h === 'tutor') { v.innerHTML = tutorView(); tab = 'tutor'; after = bindTutor; title = 'AI tutor · MGDataPath'; }
+    else if (h === 'profile') { v.innerHTML = profileView(); tab = 'profile'; after = bindProfile; }
+    else if (h.startsWith('cert-')) { v.innerHTML = certView(h.slice(5)); after = () => { const p = $('pt'); if (p) p.onclick = () => { try { window.print(); } catch (e) { msg('bad', 'Printing is not available here — open the site in your browser.'); } }; }; }
+    else v.innerHTML = pathView();
+    document.title = title;
+    ['path', 'week', 'tutor', 'profile'].forEach(n => $('n-' + n).classList.toggle('on', n === tab));
+    updateTop();
+    if (after) after();
+    if (h === 'tutor') { const c = $('chat'); window.scrollTo(0, chat.length > 1 ? document.body.scrollHeight : 0); if (c && chat.length > 1) $('q').focus(); }
+    else window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', render);
+  applyLook(); render();
+}

@@ -1,0 +1,121 @@
+sale_id,date,branch,city,item,category,price,qty,total,staff
+1,2026-01-01,Ari,Bangkok,Brownie,Bakery,60,6,360,Anan
+2,2026-01-03,Ari,Bangkok,Lemon tea,Tea,50,1,50,Krit
+3,2026-01-03,Nimman,Chiang Mai,Americano,Coffee,55,1,55,Ben
+4,2026-01-04,Silom,Bangkok,Brownie,Bakery,60,2,120,Ploy
+5,2026-01-06,Nimman,Chiang Mai,Green tea,Tea,45,5,225,Dao
+6,2026-01-07,Silom,Bangkok,Croissant,Bakery,55,4,220,Somchai
+7,2026-01-09,Silom,Bangkok,Latte,Coffee,65,2,130,Ploy
+8,2026-01-11,Nimman,Chiang Mai,Latte,Coffee,65,6,390,Fah
+9,2026-01-11,Ari,Bangkok,Americano,Coffee,55,3,165,Anan
+10,2026-01-13,Silom,Bangkok,Espresso,Coffee,50,2,100,Nok
+11,2026-01-14,Silom,Bangkok,Latte,Coffee,65,6,390,Somchai
+12,2026-01-15,Silom,Bangkok,Muffin,Bakery,45,3,135,Ploy
+13,2026-01-15,Nimman,Chiang Mai,Latte,Coffee,65,1,65,Dao
+14,2026-01-16,Silom,Bangkok,Latte,Coffee,65,3,195,Ploy
+15,2026-01-16,Silom,Bangkok,Thai tea,Tea,40,4,160,Ploy
+16,2026-01-16,Ari,Bangkok,Latte,Coffee,65,5,325,Anan
+17,2026-01-18,Nimman,Chiang Mai,Brownie,Bakery,60,2,120,Dao
+18,2026-01-19,Nimman,Chiang Mai,Mocha,Coffee,75,6,450,Fah
+19,2026-01-19,Nimman,Chiang Mai,Mocha,Coffee,75,3,225,Ben
+20,2026-01-20,Silom,Bangkok,Green tea,Tea,45,3,135,Ploy
+21,2026-01-24,Ari,Bangkok,Muffin,Bakery,45,1,45,Mali
+22,2026-01-25,Ari,Bangkok,Muffin,Bakery,45,5,225,Mali
+23,2026-01-28,Ari,Bangkok,Muffin,Bakery,45,4,180,Anan
+24,2026-01-28,Nimman,Chiang Mai,Thai tea,Tea,40,6,240,Fah
+25,2026-01-31,Silom,Bangkok,Mocha,Coffee,75,3,225,Ploy
+26,2026-01-31,Nimman,Chiang Mai,Mocha,Coffee,75,5,375,Ben
+27,2026-02-01,Ari,Bangkok,Latte,Coffee,65,3,195,Krit
+28,2026-02-01,Ari,Bangkok,Green tea,Tea,45,6,270,Mali
+29,2026-02-03,Ari,Bangkok,Thai tea,Tea,40,1,40,Mali
+30,2026-02-03,Ari,Bangkok,Latte,Coffee,65,3,195,Anan
+31,2026-02-04,Ari,Bangkok,Latte,Coffee,65,6,390,Anan
+32,2026-02-11,Ari,Bangkok,Americano,Coffee,55,6,330,Anan
+33,2026-02-13,Silom,Bangkok,Americano,Coffee,55,6,330,Nok
+34,2026-02-19,Silom,Bangkok,Latte,Coffee,65,2,130,Nok
+35,2026-02-19,Ari,Bangkok,Americano,Coffee,55,1,55,Mali
+36,2026-02-22,Ari,Bangkok,Mocha,Coffee,75,4,300,Mali
+37,2026-02-23,Ari,Bangkok,Mocha,Coffee,75,6,450,Krit
+38,2026-02-23,Silom,Bangkok,Croissant,Bakery,55,3,165,Ploy
+39,2026-02-25,Ari,Bangkok,Latte,Coffee,65,4,260,Anan
+40,2026-02-25,Silom,Bangkok,Lemon tea,Tea,50,5,250,Nok
+41,2026-02-26,Silom,Bangkok,Green tea,Tea,45,1,45,Somchai
+42,2026-02-26,Silom,Bangkok,Latte,Coffee,65,6,390,Nok
+43,2026-02-26,Silom,Bangkok,Muffin,Bakery,45,3,135,Somchai
+44,2026-03-02,Silom,Bangkok,Brownie,Bakery,60,4,240,Ploy
+45,2026-03-04,Silom,Bangkok,Espresso,Coffee,50,1,50,Nok
+46,2026-03-05,Nimman,Chiang Mai,Green tea,Tea,45,6,270,Fah
+47,2026-03-08,Silom,Bangkok,Lemon tea,Tea,50,1,50,Somchai
+48,2026-03-09,Silom,Bangkok,Croissant,Bakery,55,5,275,Somchai
+49,2026-03-09,Ari,Bangkok,Americano,Coffee,55,6,330,Mali
+50,2026-03-09,Nimman,Chiang Mai,Thai tea,Tea,40,1,40,Fah
+51,2026-03-09,Silom,Bangkok,Croissant,Bakery,55,5,275,Somchai
+52,2026-03-10,Silom,Bangkok,Lemon tea,Tea,50,2,100,Nok
+53,2026-03-11,Nimman,Chiang Mai,Mocha,Coffee,75,3,225,Ben
+54,2026-03-13,Ari,Bangkok,Mocha,Coffee,75,4,300,Anan
+55,2026-03-13,Ari,Bangkok,Croissant,Bakery,55,4,220,Krit
+56,2026-03-14,Silom,Bangkok,Thai tea,Tea,40,6,240,Nok
+57,2026-03-15,Silom,Bangkok,Thai tea,Tea,40,5,200,Nok
+58,2026-03-16,Silom,Bangkok,Muffin,Bakery,45,1,45,Ploy
+59,2026-03-18,Nimman,Chiang Mai,Lemon tea,Tea,50,2,100,Dao
+60,2026-03-19,Nimman,Chiang Mai,Brownie,Bakery,60,5,300,Ben
+61,2026-03-20,Silom,Bangkok,Mocha,Coffee,75,6,450,Ploy
+62,2026-03-22,Silom,Bangkok,Croissant,Bakery,55,4,220,Somchai
+63,2026-03-22,Ari,Bangkok,Lemon tea,Tea,50,1,50,Krit
+64,2026-03-28,Silom,Bangkok,Mocha,Coffee,75,2,150,Ploy
+65,2026-03-29,Silom,Bangkok,Americano,Coffee,55,2,110,Somchai
+66,2026-04-03,Ari,Bangkok,Mocha,Coffee,75,2,150,Anan
+67,2026-04-06,Silom,Bangkok,Green tea,Tea,45,1,45,Nok
+68,2026-04-08,Ari,Bangkok,Thai tea,Tea,40,3,120,Krit
+69,2026-04-08,Nimman,Chiang Mai,Thai tea,Tea,40,3,120,Ben
+70,2026-04-08,Silom,Bangkok,Lemon tea,Tea,50,3,150,Nok
+71,2026-04-09,Nimman,Chiang Mai,Mocha,Coffee,75,1,75,Fah
+72,2026-04-13,Ari,Bangkok,Latte,Coffee,65,5,325,Anan
+73,2026-04-14,Nimman,Chiang Mai,Muffin,Bakery,45,3,135,Dao
+74,2026-04-15,Silom,Bangkok,Latte,Coffee,65,6,390,Ploy
+75,2026-04-15,Ari,Bangkok,Thai tea,Tea,40,4,160,Anan
+76,2026-04-15,Ari,Bangkok,Thai tea,Tea,40,3,120,Krit
+77,2026-04-21,Ari,Bangkok,Thai tea,Tea,40,4,160,Mali
+78,2026-04-22,Silom,Bangkok,Green tea,Tea,45,6,270,Nok
+79,2026-04-27,Silom,Bangkok,Croissant,Bakery,55,3,165,Nok
+80,2026-05-03,Nimman,Chiang Mai,Muffin,Bakery,45,2,90,Ben
+81,2026-05-05,Silom,Bangkok,Green tea,Tea,45,6,270,Ploy
+82,2026-05-09,Silom,Bangkok,Green tea,Tea,45,6,270,Ploy
+83,2026-05-10,Nimman,Chiang Mai,Latte,Coffee,65,2,130,Ben
+84,2026-05-16,Nimman,Chiang Mai,Thai tea,Tea,40,5,200,Dao
+85,2026-05-17,Silom,Bangkok,Espresso,Coffee,50,4,200,Somchai
+86,2026-05-18,Ari,Bangkok,Espresso,Coffee,50,2,100,Mali
+87,2026-05-21,Silom,Bangkok,Latte,Coffee,65,5,325,Nok
+88,2026-05-22,Silom,Bangkok,Croissant,Bakery,55,1,55,Nok
+89,2026-05-22,Silom,Bangkok,Americano,Coffee,55,5,275,Somchai
+90,2026-05-22,Silom,Bangkok,Mocha,Coffee,75,6,450,Somchai
+91,2026-05-23,Ari,Bangkok,Espresso,Coffee,50,3,150,Anan
+92,2026-05-24,Ari,Bangkok,Lemon tea,Tea,50,2,100,Krit
+93,2026-05-26,Silom,Bangkok,Latte,Coffee,65,4,260,Nok
+94,2026-05-27,Nimman,Chiang Mai,Thai tea,Tea,40,4,160,Dao
+95,2026-05-30,Ari,Bangkok,Lemon tea,Tea,50,3,150,Mali
+96,2026-05-30,Nimman,Chiang Mai,Green tea,Tea,45,3,135,Fah
+97,2026-05-30,Nimman,Chiang Mai,Espresso,Coffee,50,2,100,Fah
+98,2026-05-31,Ari,Bangkok,Brownie,Bakery,60,2,120,Anan
+99,2026-06-02,Silom,Bangkok,Croissant,Bakery,55,4,220,Ploy
+100,2026-06-03,Ari,Bangkok,Thai tea,Tea,40,1,40,Anan
+101,2026-06-10,Nimman,Chiang Mai,Muffin,Bakery,45,5,225,Fah
+102,2026-06-12,Nimman,Chiang Mai,Americano,Coffee,55,2,110,Dao
+103,2026-06-13,Silom,Bangkok,Latte,Coffee,65,3,195,Nok
+104,2026-06-14,Ari,Bangkok,Espresso,Coffee,50,2,100,Mali
+105,2026-06-16,Nimman,Chiang Mai,Thai tea,Tea,40,4,160,Dao
+106,2026-06-17,Ari,Bangkok,Thai tea,Tea,40,4,160,Mali
+107,2026-06-18,Ari,Bangkok,Green tea,Tea,45,3,135,Anan
+108,2026-06-20,Ari,Bangkok,Lemon tea,Tea,50,6,300,Mali
+109,2026-06-21,Ari,Bangkok,Thai tea,Tea,40,4,160,Krit
+110,2026-06-21,Silom,Bangkok,Americano,Coffee,55,6,330,Ploy
+111,2026-06-21,Silom,Bangkok,Americano,Coffee,55,1,55,Somchai
+112,2026-06-22,Silom,Bangkok,Green tea,Tea,45,6,270,Somchai
+113,2026-06-22,Ari,Bangkok,Mocha,Coffee,75,2,150,Anan
+114,2026-06-23,Nimman,Chiang Mai,Latte,Coffee,65,4,260,Ben
+115,2026-06-23,Nimman,Chiang Mai,Americano,Coffee,55,1,55,Dao
+116,2026-06-24,Ari,Bangkok,Lemon tea,Tea,50,4,200,Anan
+117,2026-06-24,Nimman,Chiang Mai,Brownie,Bakery,60,6,360,Fah
+118,2026-06-26,Silom,Bangkok,Croissant,Bakery,55,4,220,Somchai
+119,2026-06-28,Ari,Bangkok,Americano,Coffee,55,2,110,Mali
+120,2026-06-30,Ari,Bangkok,Green tea,Tea,45,1,45,Anan

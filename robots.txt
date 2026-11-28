@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://macgonz.github.io/mgdatapath/sitemap.xml
