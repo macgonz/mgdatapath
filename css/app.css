@@ -170,3 +170,16 @@ form.ask textarea{flex:1;min-height:48px;max-height:160px;border:2px solid var(-
 }
 @media print{header,nav,.foot,.btns,.crumbs{display:none!important}.cert{margin:0}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+/* Google */
+.gbtn{width:100%;background:var(--card);color:var(--ink);border:2px solid var(--line);gap:10px}
+.syncl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font-size:14px;color:var(--ok);margin:10px 0}
+.acct{display:flex;align-items:center;gap:12px}
+.acct img,.acct .av{width:44px;height:44px;border-radius:50%;flex:none}
+.acct .av{display:grid;place-items:center;background:var(--sea);font-weight:800}
+.acct button{margin-left:auto}
+.gsheet{background:var(--okbg);border-radius:12px;padding:12px;margin:10px 0}
+.gsheet .note{margin:8px 0 0}
+.sheetlink{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;min-height:44px;text-decoration:none;color:var(--ok)}
+.results{list-style:none;padding:0;margin:10px 0 0}
+.results li{display:flex;gap:10px;padding:6px 0;font-weight:600}
+.results li.ok{color:var(--ok)}.results li.bad{color:var(--bad)}

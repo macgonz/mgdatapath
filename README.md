@@ -20,11 +20,15 @@ Live site: https://macgonz.github.io/mgdatapath/
 - **Tableau and Power BI:** chart-building exercises plus step-by-step checklists to do in the real tools.
 - Every task ends with a quick quiz. Progress, XP, streaks, certificates, 8 accent colours, dark mode, backup/restore.
 - **AI tutor:** English, powered by Google Gemini through a Cloudflare Worker (see `worker/README.md`).
+- **Sign in with Google (optional):** progress syncs through the learner's Google Drive, and Google Sheets tasks are checked automatically in a practice spreadsheet the app creates. Setup: `GOOGLE_SETUP.md`. Guests can still use everything except auto-checking.
 
 ## Files
 - `index.html`, `css/app.css`, `js/app.js` — the app
 - `js/engine.js` — spreadsheet formula engine
 - `js/runners.js` — SQL and Python runners, chart data
+- `js/google.js` — Google sign-in, Drive sync, practice-sheet checks
+- `js/config.js` — tutor URL and Google client ID
+- `privacy.html` — privacy policy (needed for Google sign-in)
 - `tasks/*.js` — all 202 tasks (edit text here)
 - `data/` — café practice data (CSV and SQL); regenerate with `python3 tests/gen_data.py`
 - `tests/` — checks every task's answer (`node tests/check_tasks.js`, `python3 tests/check_sql.py`, `python3 tests/check_py.py`)

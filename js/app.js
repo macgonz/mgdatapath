@@ -28,9 +28,12 @@
 
   /* ---------- state ---------- */
   const KEY = 'mgdatapath-v1';
-  const blank = () => ({ done: {}, xp: 0, name: '', accent: ACCENTS[0], theme: 'auto', free: false, days: [], backups: [], drafts: {} });
+  const blank = () => ({ done: {}, xp: 0, name: '', accent: ACCENTS[0], theme: 'auto', free: false, days: [], backups: [], drafts: {}, google: null, welcomed: false, dirty: false });
+  const G = window.MGGoogle;
+  const xpOf = done => Object.keys(done).reduce((a, id) => a + (ALL[id - 1] ? (ALL[id - 1].project ? 50 : 20) : 0), 0);
   let S = blank();
   try { const r = localStorage.getItem(KEY); if (r) S = Object.assign(blank(), JSON.parse(r)); } catch (e) { }
+  S.xp = xpOf(S.done);
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
   const today = () => new Date().toISOString().slice(0, 10);
   function autoBackup() {
@@ -57,10 +60,60 @@
   }
   function complete(t) {
     if (S.done[t.id]) return false;
-    S.done[t.id] = 1; S.xp += t.project ? 50 : 20;
+    S.done[t.id] = 1; S.xp = xpOf(S.done); S.dirty = true;
     if (!S.days.includes(today())) S.days.push(today());
     S.days = S.days.slice(-400);
-    autoBackup(); save(); return true;
+    autoBackup(); save(); quietSync(); return true;
+  }
+
+  /* ---------- Google sync ---------- */
+  let syncState = '';
+  const syncData = () => ({ app: 'MGDataPath', v: 1, saved: new Date().toISOString(), done: S.done, name: S.name, days: S.days, sheet: S.google && S.google.sheet || null });
+  function merge(remote) {
+    if (!remote || typeof remote.done !== 'object') return;
+    S.done = Object.assign({}, remote.done, S.done);
+    S.days = [...new Set([...(remote.days || []), ...S.days])].sort().slice(-400);
+    if (!S.name && remote.name) S.name = remote.name;
+    if (remote.sheet && S.google && !S.google.sheet) S.google.sheet = remote.sheet;
+    S.xp = xpOf(S.done);
+  }
+  async function syncNow() {
+    syncState = 'Syncing…'; paintSync();
+    try {
+      await G.withAuth(async () => { merge(await G.pull()); await G.push(syncData()); }, S.google && S.google.email);
+      S.dirty = false; S.google.synced = new Date().toISOString(); save(); syncState = ''; updateTop(); render();
+    } catch (e) { syncState = e.message; paintSync(); }
+  }
+  async function quietSync() {
+    if (!G.enabled || !S.google || !G.valid()) return;
+    try { await G.push(syncData()); S.dirty = false; S.google.synced = new Date().toISOString(); save(); } catch (e) { }
+  }
+  async function googleSignIn() {
+    try {
+      const u = await G.signIn();
+      const switching = S.google && S.google.email !== u.email;
+      S.google = Object.assign(switching ? {} : (S.google || {}), u); S.welcomed = true; save();
+      await syncNow();
+    } catch (e) { syncState = e.message; render(); }
+  }
+  function googleSignOut() { G.signOut(); S.google = null; save(); render(); }
+  const ago = iso => { if (!iso) return 'not yet'; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : new Date(iso).toLocaleDateString(); };
+  function syncLine() {
+    if (!G.enabled || !S.google) return '';
+    const live = G.valid();
+    return `<div class="syncl" id="syncl"><span>${syncState ? esc(syncState) : live && !S.dirty ? 'Progress synced to Google · ' + ago(S.google.synced) : 'Signed in as ' + esc(S.google.email)}</span>${live && !S.dirty ? '' : '<button class="btn ghost small" id="syncbtn">Sync now</button>'}</div>`;
+  }
+  function paintSync() { const el = $('syncl'); if (el) { el.outerHTML = syncLine(); bindSync(); } }
+  function bindSync() { const b = $('syncbtn'); if (b) b.onclick = syncNow; }
+  const GBTN = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>';
+  const googleButton = (id, label) => `<button class="btn gbtn" id="${id}">${GBTN}<span>${label || 'Continue with Google'}</span></button>`;
+  function welcome() {
+    if (!G.enabled || S.welcomed || S.google) return;
+    const d = document.createElement('div'); d.className = 'modal';
+    d.innerHTML = `<div role="dialog" aria-modal="true" aria-labelledby="wt" style="text-align:center"><h2 id="wt" style="margin-top:0">Welcome to MGDataPath</h2><p class="sub">Sign in to save your progress to your Google account and have your Google Sheets work checked automatically.</p>${googleButton('wg')}<button class="btn ghost" id="wguest" style="width:100%;margin-top:8px">Continue as guest</button><p class="note" style="margin-top:12px">MGDataPath only sees the files it creates in your Google Drive.</p></div>`;
+    document.body.appendChild(d);
+    d.querySelector('#wg').onclick = () => { d.remove(); S.welcomed = true; save(); googleSignIn(); };
+    d.querySelector('#wguest').onclick = () => { d.remove(); S.welcomed = true; save(); };
   }
 
   /* ---------- views ---------- */
@@ -69,6 +122,7 @@
     return `<h1>${S.name ? 'Welcome back, ' + esc(S.name.split(' ')[0]) : 'Your 12-week data path'}</h1>
     <p class="sub">Six tools, ${TOTAL} hands-on tasks — from spreadsheets to Python.</p>
     <div class="bar" aria-label="Overall progress"><i style="width:${d / TOTAL * 100}%"></i></div>
+    ${syncLine()}
     <div class="sum"><div><b>${d}</b><span>of ${TOTAL} tasks</span></div><div><b>${cw}</b><span>current week</span></div><div><b>${S.xp}</b><span>XP earned</span></div><div><b>${streak()}</b><span>day streak</span></div></div>
     ${next ? `<a class="cta" href="#task-${next.id}"><span>${icon(next.tool.id, 36)}</span><div><b>${esc(next.t)}</b><span>Week ${next.week} · ${next.tool.name} · task ${next.id}</span></div><span class="go">${d ? 'Continue' : 'Start'}</span></a>` : `<a class="cta" href="#cert-all"><div><b>Course complete!</b><span>View your certificate</span></div><span class="go">Open</span></a>`}
     <div class="route">${TOOLS.map(tool => {
@@ -103,7 +157,7 @@
     const x = t.x, prev = ALL[t.id - 2], next = ALL[t.id];
     let ex = '';
     if (x) {
-      ex = `<div class="card" id="ex"><div class="step">${KIND[x.k]}</div>${x.ask ? `<p>${x.ask}</p>` : ''}`;
+      ex = `<div class="card" id="ex"><div class="step">${x.k === 'd' && x.gs && G.enabled && S.google ? 'Do it in your practice sheet' : KIND[x.k]}</div>${x.ask ? `<p>${x.ask}</p>` : ''}`;
       if (x.k === 'f') ex += `<div class="sheet" id="sheet"></div>
         <div class="fbar"><label for="f">${x.cell}</label><input id="f" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="=" aria-label="Formula for ${x.cell}"></div>
         <div class="btns"><button class="btn" id="run">Check</button><button class="btn ghost hidden" id="show">Show answer</button></div>`;
@@ -120,8 +174,11 @@
         <label>Value<select id="cm"><option value="">Choose…</option><option value="revenue">Revenue (฿)</option><option value="qty">Cups sold</option><option value="orders">Orders</option></select></label></div>
         <div class="chart" id="chart"><p class="note">Pick a chart type, a field to group by and a value.</p></div>
         <div class="btns"><button class="btn" id="run">Check my chart</button></div>`;
+      if (x.k === 'd' && x.gs && G.enabled) ex += S.google ? `<div class="gsheet">${S.google.sheet ? `<a class="sheetlink" href="${esc(S.google.sheet.url)}" target="_blank" rel="noopener"><b>MGDataPath practice</b><span>Open in Google Sheets ↗</span></a>` : '<button class="btn ghost" id="mksheet">Create my practice sheet</button>'}
+        <p class="note">Do the steps in your practice sheet, then tap <b>Check my sheet</b>.</p></div>` : `<div class="gsheet"><p class="note">Sign in with Google and this task is checked automatically in your own practice sheet.</p>${googleButton('gsin', 'Sign in to check my sheet')}</div>`;
       if (x.k === 'd') ex += `<p class="note">Practice data: <a href="data/cafe_sales.csv" download>café sales CSV (120 rows)</a> · <a href="data/cafe.sql" download>SQL version</a></p>
-        <ul class="checks">${x.steps.map((s, i) => `<li><label><input type="checkbox" data-i="${i}"><span>${esc(s)}</span></label></li>`).join('')}</ul>`;
+        <ul class="checks">${x.steps.map((s, i) => `<li><label><input type="checkbox" data-i="${i}"><span>${esc(s)}</span></label></li>`).join('')}</ul>
+        ${x.gs && G.enabled && S.google ? '<div class="btns"><button class="btn" id="gcheck">Check my sheet</button></div><ul class="results" id="gres"></ul>' : ''}`;
       ex += `<div class="msg" id="m" role="status"></div><div id="res"></div></div>`;
     }
     const q = t.q;
@@ -229,17 +286,43 @@
         else { msg('bad', bad.join('\n')); }
       };
     }
+    const auto = x && x.k === 'd' && x.gs && G.enabled && S.google;
+    if (x && x.k === 'd' && x.gs && G.enabled) {
+      if ($('gsin')) $('gsin').onclick = googleSignIn;
+      if ($('mksheet')) $('mksheet').onclick = async () => {
+        const b = $('mksheet'); b.disabled = true; b.textContent = 'Creating your sheet…';
+        try { S.google.sheet = await G.withAuth(() => G.createSheet(window.CAFE_CSV), S.google.email); save(); quietSync(); render(); }
+        catch (e) { b.disabled = false; b.textContent = 'Create my practice sheet'; msg('bad', e.message); }
+      };
+      if ($('gcheck')) $('gcheck').onclick = async () => {
+        const b = $('gcheck');
+        if (!S.google.sheet) return msg('bad', 'Create your practice sheet first.');
+        b.disabled = true; msg('', 'Reading your sheet…');
+        try {
+          const book = await G.withAuth(() => G.readSheet(S.google.sheet.id), S.google.email);
+          const res = G.check(x.gs, G.facts(book));
+          $('gres').innerHTML = res.map(r => `<li class="${r.ok ? 'ok' : 'bad'}"><span>${r.ok ? '✓' : '✕'}</span>${esc(r.text)}</li>`).join('');
+          if (res.every(r => r.ok)) { msg('ok', 'Your sheet passes every check. Now a quick check.'); passed(); }
+          else msg('bad', `${res.filter(r => r.ok).length} of ${res.length} checks passed. Fix the ✕ items in your sheet and check again.`);
+        } catch (e) {
+          if (e.status === 404) { S.google.sheet = null; save(); render(); return; }
+          msg('bad', e.message);
+        }
+        b.disabled = false;
+      };
+    }
     if (x && x.k === 'd') {
       const boxes = [...document.querySelectorAll('.checks input')];
       const key = 'steps' + t.id; const saved = (S.drafts[key] || '').split(',');
       boxes.forEach(b => { b.checked = saved.includes(b.dataset.i); });
       const upd = () => {
         S.drafts[key] = boxes.filter(b => b.checked).map(b => b.dataset.i).join(','); save();
+        if (auto) return msg('', `${boxes.filter(b => b.checked).length} of ${boxes.length} steps ticked. Tap Check my sheet when you're done.`);
         if (boxes.every(b => b.checked)) { msg('ok', 'All steps done. Now a quick check.'); passed(); }
         else msg('', `${boxes.filter(b => b.checked).length} of ${boxes.length} steps ticked.`);
       };
       boxes.forEach(b => b.onchange = upd);
-      if (boxes.every(b => b.checked)) passed();
+      if (!auto && boxes.every(b => b.checked)) passed();
     }
     document.querySelectorAll('#quiz .opts button').forEach(b => b.onclick = () => {
       const i = +b.dataset.i, qm = $('qm');
@@ -348,7 +431,12 @@
 
   /* ---------- profile / settings ---------- */
   function profileView() {
+    const acct = !G.enabled ? '' : S.google ? `<div class="card"><div class="step">Google account</div>
+      <div class="acct">${S.google.picture ? `<img src="${esc(S.google.picture)}" alt="" width="44" height="44" referrerpolicy="no-referrer">` : `<span class="av">${esc((S.google.name || '?')[0])}</span>`}<div><b>${esc(S.google.name)}</b><div class="note">${esc(S.google.email)}</div></div><button class="btn ghost small" id="gout">Sign out</button></div>
+      ${syncLine()}${S.google.sheet ? `<p class="note" style="margin-top:10px">Practice sheet: <a href="${esc(S.google.sheet.url)}" target="_blank" rel="noopener">MGDataPath practice ↗</a></p>` : ''}</div>`
+      : `<div class="card"><div class="step">Google account</div><p class="note">Sign in to keep your progress on every device and get your Google Sheets work checked automatically.</p>${googleButton('gin')}${syncState ? `<div class="msg bad">${esc(syncState)}</div>` : ''}</div>`;
     return `<h1>Me</h1>
+    ${acct}
     <div class="card"><div class="step">Your name (for certificates)</div>
       <div class="field"><input type="text" id="nm" value="${esc(S.name)}" placeholder="Your full name" autocomplete="name"></div></div>
     <div class="card"><div class="step">Look</div>
@@ -377,10 +465,13 @@
   }
   function restoreFrom(obj) {
     if (!obj || typeof obj.done !== 'object') throw new Error('bad');
-    S = Object.assign(blank(), S, { done: obj.done, xp: +obj.xp || 0, name: obj.name ?? S.name, days: obj.days || S.days });
+    S = Object.assign(blank(), S, { done: obj.done, name: obj.name ?? S.name, days: obj.days || S.days, dirty: true }); S.xp = xpOf(S.done);
     save(); applyLook(); updateTop(); render(); msg('ok', 'Progress restored.');
   }
   function bindProfile() {
+    if ($('gin')) $('gin').onclick = googleSignIn;
+    if ($('gout')) $('gout').onclick = () => confirmBox('Sign out of Google? Your progress stays on this device.', googleSignOut);
+    bindSync();
     $('nm').oninput = e => { S.name = e.target.value; save(); };
     document.querySelectorAll('#th button').forEach(b => b.onclick = () => { S.theme = b.dataset.v; save(); applyLook(); render(); });
     document.querySelectorAll('.swatches button').forEach(b => b.onclick = () => { S.accent = b.dataset.c; save(); applyLook(); render(); });
@@ -391,7 +482,7 @@
     $('up').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { restoreFrom(JSON.parse(t)); } catch (er) { msg('bad', 'That file is not an MGDataPath backup.'); } }); };
     $('pr').onclick = () => { try { restoreFrom(JSON.parse($('paste').value)); } catch (e) { msg('bad', 'That text is not an MGDataPath backup.'); } };
     document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const snap = S.backups[+b.dataset.b]; confirmBox(`Restore progress from ${new Date(snap.t).toLocaleString()}?`, () => restoreFrom(snap)); });
-    $('rs').onclick = () => confirmBox('Delete all progress and XP? Your automatic backups are kept.', () => { const keep = S.backups; S = blank(); S.backups = keep; save(); applyLook(); updateTop(); render(); });
+    $('rs').onclick = () => confirmBox('Delete all progress and XP on this device? Your automatic backups are kept.', () => { const keep = S.backups, acct = S.google; S = blank(); S.backups = keep; S.google = acct; S.welcomed = true; save(); applyLook(); updateTop(); render(); });
   }
 
   /* ---------- certificate ---------- */
@@ -422,7 +513,7 @@
     else if (h === 'tutor') { v.innerHTML = tutorView(); tab = 'tutor'; after = bindTutor; title = 'AI tutor · MGDataPath'; }
     else if (h === 'profile') { v.innerHTML = profileView(); tab = 'profile'; after = bindProfile; }
     else if (h.startsWith('cert-')) { v.innerHTML = certView(h.slice(5)); after = () => { const p = $('pt'); if (p) p.onclick = () => { try { window.print(); } catch (e) { msg('bad', 'Printing is not available here — open the site in your browser.'); } }; }; }
-    else v.innerHTML = pathView();
+    else { v.innerHTML = pathView(); after = bindSync; }
     document.title = title;
     ['path', 'week', 'tutor', 'profile'].forEach(n => $('n-' + n).classList.toggle('on', n === tab));
     updateTop();
@@ -431,5 +522,5 @@
     else window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', render);
-  applyLook(); render();
+  applyLook(); render(); welcome();
 }
