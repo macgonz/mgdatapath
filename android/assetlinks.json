@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "io.github.macgonz.mgdatapath",
+    "sha256_cert_fingerprints": ["7F:A8:4D:F4:37:45:DF:95:43:12:B1:BC:FA:CE:8D:EB:03:04:51:9F:0A:12:2E:B5:69:AF:D3:8E:75:2F:4A:F5"]
+  }
+}]

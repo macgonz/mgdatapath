@@ -453,6 +453,7 @@
       <p class="note">Automatic backups (taken when you complete tasks):</p>
       <ul class="log">${S.backups.length ? S.backups.map((b, i) => `<li><span>${new Date(b.t).toLocaleString()} · ${Object.keys(b.done).length} tasks · ${b.xp} XP</span><button class="btn ghost small" data-b="${i}">Restore</button></li>`).join('') : '<li>No automatic backups yet.</li>'}</ul>
       <div class="msg" id="m" role="status"></div></div>
+    ${/Android/i.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches && !document.referrer.startsWith('android-app://') ? `<div class="card"><div class="step">Android app</div><p class="note">Install MGDataPath as an app on this phone.</p><a class="btn" href="https://github.com/macgonz/mgdatapath/releases/latest/download/MGDataPath.apk">Download the APK</a></div>` : ''}
     <div class="card"><div class="step">Start over</div><button class="btn ghost" id="rs">Reset all progress</button></div>
     <p class="note">MGDataPath · ${TOTAL} tasks · created by macgon.</p>`;
   }
