@@ -10,7 +10,10 @@
     python: '<path d="M20 6c-6 0-6 3-6 5v3h7v2H11c-3 0-5 2-5 6s2 6 5 6h3v-4c0-3 2-5 5-5h7c2 0 4-2 4-4v-4c0-3-3-5-10-5z" fill="#2f6db5"/><path d="M20 34c6 0 6-3 6-5v-3h-7v-2h10c3 0 5-2 5-6s-2-6-5-6h-3v4c0 3-2 5-5 5h-7c-2 0-4 2-4 4v4c0 3 3 5 10 5z" fill="#f2c811"/>'
   };
   const icon = (id, s = 40) => `<svg width="${s}" height="${s}" viewBox="0 0 40 40" aria-hidden="true">${ICONS[id]}</svg>`;
-  const ACCENTS = ['#d6127e', '#2563c9', '#1d7a46', '#e8762d', '#7c3aed', '#0f8b8d', '#c62828', '#a16207'];
+  const APP_VERSION = '1.0';
+  // 4 neon accents: fill colour, text-on-fill colour, readable link colour on light backgrounds
+  const NEON = { '#ff2e88': ['Neon pink', '#13242e', '#d4006a'], '#00e5ff': ['Neon cyan', '#13242e', '#00809a'], '#39ff14': ['Neon green', '#13242e', '#1f8a00'], '#b026ff': ['Neon purple', '#ffffff', '#8a00e0'] };
+  const ACCENTS = Object.keys(NEON);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const $ = id => document.getElementById(id);
   const fmt = v => typeof v === 'number' ? (Math.round(v * 100) / 100).toLocaleString('en-US') : v === true ? 'TRUE' : v === false ? 'FALSE' : v;
@@ -34,6 +37,7 @@
   let S = blank();
   try { const r = localStorage.getItem(KEY); if (r) S = Object.assign(blank(), JSON.parse(r)); } catch (e) { }
   S.xp = xpOf(S.done);
+  if (!NEON[S.accent]) S.accent = ACCENTS[0];
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
   const today = () => new Date().toISOString().slice(0, 10);
   function autoBackup() {
@@ -54,7 +58,8 @@
   const currentWeek = () => { for (let w = 1; w <= 12; w++) if (!weekDone(w)) return w; return 12; };
   const toolDone = tool => tool.tasks.every(t => S.done[t.id]);
   function applyLook() {
-    document.documentElement.style.setProperty('--route', S.accent);
+    const n = NEON[S.accent] || NEON[ACCENTS[0]], st = document.documentElement.style;
+    st.setProperty('--route', S.accent); st.setProperty('--on-route', n[1]); st.setProperty('--route-ink', `light-dark(${n[2]}, ${S.accent})`);
     if (S.theme === 'auto') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', S.theme);
   }
@@ -153,7 +158,7 @@
 
   const KIND = { f: 'Try it in the sheet', s: 'Write the query', p: 'Write the code', c: 'Build the chart', d: 'Do it on your computer' };
   function taskView(t) {
-    if (!unlocked(t.week)) return `<h1>Task ${t.id} is locked</h1><p>Finish week ${t.week - 1} first, or turn on free mode in <a href="#profile">Me</a>.</p><a class="btn" href="#week-${currentWeek()}">Go to my current week</a>`;
+    if (!unlocked(t.week)) return `<h1>Task ${t.id} is locked</h1><p>Finish week ${t.week - 1} first, or turn on free mode in <a href="#profile">Settings</a>.</p><a class="btn" href="#week-${currentWeek()}">Go to my current week</a>`;
     const x = t.x, prev = ALL[t.id - 2], next = ALL[t.id];
     let ex = '';
     if (x) {
@@ -435,14 +440,14 @@
       <div class="acct">${S.google.picture ? `<img src="${esc(S.google.picture)}" alt="" width="44" height="44" referrerpolicy="no-referrer">` : `<span class="av">${esc((S.google.name || '?')[0])}</span>`}<div><b>${esc(S.google.name)}</b><div class="note">${esc(S.google.email)}</div></div><button class="btn ghost small" id="gout">Sign out</button></div>
       ${syncLine()}${S.google.sheet ? `<p class="note" style="margin-top:10px">Practice sheet: <a href="${esc(S.google.sheet.url)}" target="_blank" rel="noopener">MGDataPath practice ↗</a></p>` : ''}</div>`
       : `<div class="card"><div class="step">Google account</div><p class="note">Sign in to keep your progress on every device and get your Google Sheets work checked automatically.</p>${googleButton('gin')}${syncState ? `<div class="msg bad">${esc(syncState)}</div>` : ''}</div>`;
-    return `<h1>Me</h1>
+    return `<h1>Settings</h1>
     ${acct}
     <div class="card"><div class="step">Your name (for certificates)</div>
       <div class="field"><input type="text" id="nm" value="${esc(S.name)}" placeholder="Your full name" autocomplete="name"></div></div>
     <div class="card"><div class="step">Look</div>
       <div class="seg" id="th">${['auto', 'light', 'dark'].map(v => `<button data-v="${v}" class="${S.theme === v ? 'on' : ''}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div>
       <p class="note" style="margin-top:12px">Accent colour</p>
-      <div class="swatches">${ACCENTS.map(c => `<button data-c="${c}" class="${S.accent === c ? 'on' : ''}" style="background:${c}" aria-label="Accent ${c}"></button>`).join('')}</div></div>
+      <div class="swatches">${ACCENTS.map(c => `<button data-c="${c}" class="${S.accent === c ? 'on' : ''}" style="background:${c}" aria-label="${NEON[c][0]}" title="${NEON[c][0]}"></button>`).join('')}</div></div>
     <div class="card"><div class="step">Learning</div>
       <label class="toggle"><input type="checkbox" id="free" ${S.free ? 'checked' : ''}> Free mode — open every week without finishing the one before</label></div>
     <div class="card"><div class="step">Backup and restore</div>
@@ -455,7 +460,15 @@
       <div class="msg" id="m" role="status"></div></div>
     ${/Android/i.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches && !document.referrer.startsWith('android-app://') ? `<div class="card"><div class="step">Android app</div><p class="note">Install MGDataPath as an app on this phone.</p><a class="btn" href="https://github.com/macgonz/mgdatapath/releases/latest/download/MGDataPath.apk">Download the APK</a></div>` : ''}
     <div class="card"><div class="step">Start over</div><button class="btn ghost" id="rs">Reset all progress</button></div>
-    <p class="note">MGDataPath · ${TOTAL} tasks · created by macgon.</p>`;
+    <div class="card about"><div class="step">About</div>
+      <div class="acct"><span class="appic"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M7 25 L13 17 L19 21 L27 9" fill="none" stroke="#d6127e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 5.5"/><circle cx="27" cy="9" r="3.5" fill="#bfe3ee"/><circle cx="7" cy="25" r="3" fill="#bfe3ee"/></svg></span>
+        <div><b>MGDataPath</b><div class="note">Version ${APP_VERSION} · created by macgon</div></div></div>
+      <ul class="rows">
+        <li><span>Practice data</span><a href="data/cafe_sales.csv" download>Café sales CSV ↓</a></li>
+        <li><span>Privacy policy</span><a href="privacy.html" target="_blank" rel="noopener">Open ↗</a></li>
+        <li><span>AI tutor</span>${window.MG_CONFIG && window.MG_CONFIG.tutorUrl ? '<b class="okc">Connected</b>' : '<span class="note">Built-in answers only</span>'}</li>
+      </ul>
+      <p class="note">Built with Pyodide (Python), sql.js (SQL) and Google Gemini (AI tutor). Practice data is made up for learning.</p></div>`;
   }
   function confirmBox(text, onYes) {
     const d = document.createElement('div'); d.className = 'modal';
@@ -500,27 +513,29 @@
       <div class="who">${esc(S.name || 'Your name')}</div>
       <p>completed ${all ? `all ${TOTAL} tasks across Excel, SQL, Google Sheets, Tableau, Power BI and Python` : `all ${tool.tasks.length} ${tool.name} tasks (weeks ${tool.weeks[0]}–${tool.weeks[1]})`} on MGDataPath.</p>
       <p class="note" style="color:#52646d">${latest} · ${S.xp} XP · MGDataPath by macgon</p></div>
-    ${S.name ? '' : '<p class="note">Add your name in <a href="#profile">Me</a> to personalise this certificate.</p>'}
+    ${S.name ? '' : '<p class="note">Add your name in <a href="#profile">Settings</a> to personalise this certificate.</p>'}
     <div class="btns"><button class="btn" id="pt">Print or save as PDF</button><a class="btn ghost" href="#path">Back to my path</a></div><div class="msg" id="m"></div>`;
   }
 
   /* ---------- router ---------- */
   function updateTop() { $('xp').textContent = S.xp; const s = streak(); $('streak').textContent = s ? s + '-day streak ·' : ''; }
+  let lastHash = null;
   function render() {
     const h = location.hash.slice(1) || 'path', v = $('view');
+    const same = h === lastHash, keepY = window.scrollY; lastHash = h;
     let tab = 'path', title = 'MGDataPath — Learn Data Analytics in 12 Weeks', after = null;
     if (/^task-\d+$/.test(h) && ALL[+h.slice(5) - 1]) { const t = ALL[+h.slice(5) - 1]; v.innerHTML = taskView(t); tab = 'week'; title = `${t.t} · ${t.tool.name} · MGDataPath`; if (unlocked(t.week)) after = () => bindTask(t); }
     else if (/^week(-\d+)?$/.test(h)) { const w = Math.min(12, Math.max(1, +(h.split('-')[1] || currentWeek()))); v.innerHTML = weekView(w); tab = 'week'; title = `Week ${w} · ${toolOfWeek(w).name} · MGDataPath`; }
     else if (h === 'tutor') { v.innerHTML = tutorView(); tab = 'tutor'; after = bindTutor; title = 'AI tutor · MGDataPath'; }
-    else if (h === 'profile') { v.innerHTML = profileView(); tab = 'profile'; after = bindProfile; }
+    else if (h === 'profile') { v.innerHTML = profileView(); tab = 'profile'; after = bindProfile; title = 'Settings · MGDataPath'; }
     else if (h.startsWith('cert-')) { v.innerHTML = certView(h.slice(5)); after = () => { const p = $('pt'); if (p) p.onclick = () => { try { window.print(); } catch (e) { msg('bad', 'Printing is not available here — open the site in your browser.'); } }; }; }
     else { v.innerHTML = pathView(); after = bindSync; }
     document.title = title;
     ['path', 'week', 'tutor', 'profile'].forEach(n => $('n-' + n).classList.toggle('on', n === tab));
     updateTop();
     if (after) after();
-    if (h === 'tutor') { const c = $('chat'); window.scrollTo(0, chat.length > 1 ? document.body.scrollHeight : 0); if (c && chat.length > 1) $('q').focus(); }
-    else window.scrollTo(0, 0);
+    if (h === 'tutor') { const c = $('chat'); window.scrollTo(0, chat.length > 1 ? document.body.scrollHeight : 0); if (c && chat.length > 1) $('q').focus({ preventScroll: true }); }
+    else window.scrollTo(0, same ? keepY : 0);
   }
   window.addEventListener('hashchange', render);
   applyLook(); render(); welcome();
