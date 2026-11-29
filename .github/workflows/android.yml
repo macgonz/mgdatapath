@@ -35,8 +35,10 @@ jobs:
             echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "KEYSTORE_PASSWORD=$KS_PW" >> "$GITHUB_ENV"
             echo "Signing with the MGDataPath release key."
+            echo "SIGNED_WITH=release key" >> "$GITHUB_ENV"
           else
             echo "::warning::No release key secrets found — signing with a temporary debug key."
+            echo "SIGNED_WITH=temporary debug key" >> "$GITHUB_ENV"
           fi
 
       - name: Build APK
@@ -44,6 +46,14 @@ jobs:
 
       - name: Rename APK
         run: cp android/app/build/outputs/apk/release/app-release.apk MGDataPath.apk
+
+      - name: Save APK to the apk branch
+        run: |
+          mkdir "$RUNNER_TEMP/apkb" && cp MGDataPath.apk "$RUNNER_TEMP/apkb/"
+          cd "$RUNNER_TEMP/apkb"
+          echo "Build ${{ github.run_number }} · signed with $SIGNED_WITH · $(date -u)" > BUILD.txt
+          git init -q -b apk && git add . && git -c user.name=github-actions -c user.email=actions@github.com commit -qm "APK build ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk
 
       - uses: actions/upload-artifact@v4
         with:
