@@ -124,12 +124,17 @@
   /* ---------- views ---------- */
   function pathView() {
     const d = doneCount(ALL), cw = currentWeek(), next = weekTasks(cw).find(t => !S.done[t.id]);
-    return `<h1>${S.name ? 'Welcome back, ' + esc(S.name.split(' ')[0]) : 'Your 12-week data path'}</h1>
-    <p class="sub">Six tools, ${TOTAL} hands-on tasks — from spreadsheets to Python.</p>
-    <div class="bar" aria-label="Overall progress"><i style="width:${d / TOTAL * 100}%"></i></div>
+    const first = S.name ? esc(S.name.trim().split(' ')[0]) : '';
+    const greet = !next ? `${first ? 'Amazing, ' + first + '!' : 'Amazing!'} All 12 weeks done` : d ? `${first ? 'Hey ' + first + ', w' : 'W'}eek ${cw} is waiting` : `${first ? 'Hey ' + first + ', y' : 'Y'}our 12-week path starts here`;
+    return `<section class="hero" aria-labelledby="heroT">
+      <span class="blob b1" aria-hidden="true"></span><span class="blob b2" aria-hidden="true"></span>
+      <p class="greet">${greet}</p>
+      <h1 id="heroT">From cells<br>to <mark>code.</mark></h1>
+      <nav class="tchips" aria-label="Tools">${TOOLS.map(t => `<a href="#week-${t.weeks[0]}">${t.name === 'Google Sheets' ? 'Sheets' : t.name}</a>`).join('')}</nav>
+      ${next ? `<a class="hcta" href="#task-${next.id}"><div><b>${d ? 'Continue' : 'Start'}: ${esc(next.t)}</b><span>Task ${next.id} · ${next.tool.name} · week ${next.week}</span></div><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/></svg></a>`
+        : `<a class="hcta" href="#cert-all"><div><b>Course complete!</b><span>View your certificate</span></div><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/></svg></a>`}
+    </section>
     ${syncLine()}
-    <div class="sum"><div><b>${d}</b><span>of ${TOTAL} tasks</span></div><div><b>${cw}</b><span>current week</span></div><div><b>${S.xp}</b><span>XP earned</span></div><div><b>${streak()}</b><span>day streak</span></div></div>
-    ${next ? `<a class="cta" href="#task-${next.id}"><span>${icon(next.tool.id, 36)}</span><div><b>${esc(next.t)}</b><span>Week ${next.week} · ${next.tool.name} · task ${next.id}</span></div><span class="go">${d ? 'Continue' : 'Start'}</span></a>` : `<a class="cta" href="#cert-all"><div><b>Course complete!</b><span>View your certificate</span></div><span class="go">Open</span></a>`}
     <div class="route">${TOOLS.map(tool => {
       const n = doneCount(tool.tasks), full = n === tool.tasks.length;
       return `<div class="stn${full ? ' full' : ''}"><div class="row"><div class="ic">${icon(tool.id)}</div>
