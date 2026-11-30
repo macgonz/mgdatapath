@@ -85,11 +85,18 @@
 
   /* ---------- Google sync ---------- */
   let syncState = '';
-  const syncData = () => ({ app: 'MGDataPath', v: 1, saved: new Date().toISOString(), done: S.done, name: S.name, days: S.days, sheet: S.google && S.google.sheet || null });
+  const syncData = () => ({ app: 'MGDataPath', v: 2, saved: new Date().toISOString(), resetAt: S.resetAt || 0, done: S.done, name: S.name, days: S.days, sheet: S.google && S.google.sheet || null });
   function merge(remote) {
     if (!remote || typeof remote.done !== 'object') return;
-    S.done = Object.assign({}, remote.done, S.done);
-    S.days = [...new Set([...(remote.days || []), ...S.days])].sort().slice(-400);
+    // A reset or restore wins over older progress: whichever side did it last decides.
+    const rA = +remote.resetAt || 0, lA = +S.resetAt || 0;
+    if (rA > lA) { S.done = Object.assign({}, remote.done); S.days = (remote.days || []).slice(-400); S.resetAt = rA; }
+    else if (rA === lA) {
+      const d = Object.assign({}, remote.done);
+      for (const k in S.done) d[k] = d[k] === 1 || S.done[k] === 1 ? 1 : S.done[k];
+      S.done = d;
+      S.days = [...new Set([...(remote.days || []), ...S.days])].sort().slice(-400);
+    } // lA > rA: this device reset or restored more recently, so the older cloud progress is replaced
     if (!S.name && remote.name) S.name = remote.name;
     if (remote.sheet && S.google && !S.google.sheet) S.google.sheet = remote.sheet;
     S.xp = xpOf(S.done);
@@ -98,12 +105,13 @@
     syncState = 'Syncing…'; paintSync();
     try {
       await G.withAuth(async () => { merge(await G.pull()); await G.push(syncData()); }, S.google && S.google.email);
-      S.dirty = false; S.google.synced = new Date().toISOString(); save(); syncState = ''; updateTop(); render();
+      S.dirty = false; S.google.synced = new Date().toISOString(); save(); syncState = ''; updateTop(); const y = window.scrollY; render(); window.scrollTo(0, y);
     } catch (e) { syncState = e.message; paintSync(); }
   }
   async function quietSync() {
     if (!G.enabled || !S.google || !G.valid()) return;
     try { await G.push(syncData()); S.dirty = false; S.google.synced = new Date().toISOString(); save(); } catch (e) { }
+    updateTop();
   }
   async function googleSignIn() {
     try {
@@ -537,8 +545,9 @@
   }
   function restoreFrom(obj) {
     if (!obj || typeof obj.done !== 'object') throw new Error('bad');
-    S = Object.assign(blank(), S, { done: obj.done, name: obj.name ?? S.name, days: obj.days || S.days, dirty: true }); S.xp = xpOf(S.done);
+    S = Object.assign(blank(), S, { done: obj.done, name: obj.name ?? S.name, days: obj.days || S.days, dirty: true, resetAt: Date.now() }); S.xp = xpOf(S.done);
     save(); applyLook(); updateTop(); render(); msg('ok', 'Progress restored.');
+    if (S.google && G.enabled) syncNow();
   }
   function bindProfile() {
     if ($('gin')) $('gin').onclick = googleSignIn;
@@ -554,7 +563,12 @@
     $('up').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { restoreFrom(JSON.parse(t)); } catch (er) { msg('bad', 'That file is not an MGDataPath backup.'); } }); };
     $('pr').onclick = () => { try { restoreFrom(JSON.parse($('paste').value)); } catch (e) { msg('bad', 'That text is not an MGDataPath backup.'); } };
     document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const snap = S.backups[+b.dataset.b]; confirmBox(`Restore progress from ${new Date(snap.t).toLocaleString()}?`, () => restoreFrom(snap)); });
-    $('rs').onclick = () => confirmBox('Delete all progress and XP on this device? Your automatic backups are kept.', () => { const keep = S.backups, acct = S.google; S = blank(); S.backups = keep; S.google = acct; S.welcomed = true; save(); applyLook(); updateTop(); render(); });
+    $('rs').onclick = () => confirmBox(S.google && G.enabled ? 'Delete all progress and XP on every device signed in to this Google account? Your automatic backups on this device are kept.' : 'Delete all progress and XP on this device? Your automatic backups are kept.', () => {
+      const keep = S.backups, acct = S.google, look = { accent: S.accent, theme: S.theme, name: S.name };
+      S = Object.assign(blank(), look); S.backups = keep; S.google = acct; S.welcomed = true; S.resetAt = Date.now(); S.dirty = true; S.xp = 0;
+      save(); applyLook(); updateTop(); render();
+      if (S.google && G.enabled) syncNow();
+    });
   }
 
   /* ---------- certificate ---------- */
@@ -576,7 +590,10 @@
   }
 
   /* ---------- router ---------- */
-  function updateTop() { $('xp').textContent = S.xp; const s = streak(); $('streak').textContent = s ? s + '-day streak ·' : ''; }
+  function updateTop() {
+    $('xp').textContent = S.xp; const s = streak(); $('streak').textContent = s ? s + '-day streak ·' : '';
+    const p = $('syncpill'); if (p) p.classList.toggle('hidden', !(G.enabled && S.google && S.dirty));
+  }
   let lastHash = null;
   function render() {
     const h = location.hash.slice(1) || 'path', v = $('view');
@@ -596,5 +613,6 @@
     else window.scrollTo(0, same ? keepY : 0);
   }
   window.addEventListener('hashchange', render);
+  if ($('syncpill')) $('syncpill').onclick = syncNow;
   applyLook(); render(); welcome();
 }

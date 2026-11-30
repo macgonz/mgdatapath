@@ -217,3 +217,5 @@ form.ask textarea{flex:1;min-height:48px;max-height:160px;border:2px solid var(-
 .more{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .more p{margin:0 0 10px}
 .mini{font-size:13px;font-weight:800;color:var(--brown);margin:14px 0 4px!important}
+.syncpill{border:2px solid var(--route);background:transparent;color:var(--ink);border-radius:20px;padding:2px 12px;font-weight:800;font-size:13px;min-height:32px;align-self:center}
+.xp{align-items:center}
