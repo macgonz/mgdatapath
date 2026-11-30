@@ -29,3 +29,4 @@ Status: macgonz.github.io now serves `.well-known/assetlinks.json` for the relea
 ## Play Store
 Use the same release key as your upload key. In Play Console, after enabling Play App Signing,
 add Google's app-signing SHA-256 fingerprint to `assetlinks.json` too.
+
