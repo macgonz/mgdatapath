@@ -24,6 +24,8 @@ Android only shows the app full screen after it confirms you own the website:
 3. Turn on Pages for it (Settings → Pages → main / root).
 Until then the app works normally but shows a thin address bar at the top.
 
+Status: macgonz.github.io now serves `.well-known/assetlinks.json` for the release key.
+
 ## Play Store
 Use the same release key as your upload key. In Play Console, after enabling Play App Signing,
 add Google's app-signing SHA-256 fingerprint to `assetlinks.json` too.
