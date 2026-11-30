@@ -206,3 +206,14 @@ form.ask textarea{flex:1;min-height:48px;max-height:160px;border:2px solid var(-
 .hcta span{font-size:13px;opacity:.85}
 .hcta svg{flex:none}
 @media(prefers-reduced-motion:no-preference){.hero .b1{animation:float 9s ease-in-out infinite alternate}@keyframes float{to{transform:translate(-18px,14px) scale(1.08)}}}
+/* screenshot check */
+.shot{background:var(--sea);border-radius:12px;padding:12px;margin:12px 0}
+.shot label.btn{cursor:pointer;margin-top:4px}
+.vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.shotimg{display:block;max-width:100%;max-height:260px;border-radius:10px;margin-top:10px;border:1px solid var(--line)}
+.opts button:disabled{cursor:default}
+.opts button.wrong:disabled{opacity:.7}
+/* expanded lessons */
+.more{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.more p{margin:0 0 10px}
+.mini{font-size:13px;font-weight:800;color:var(--brown);margin:14px 0 4px!important}

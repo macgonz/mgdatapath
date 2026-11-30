@@ -11,16 +11,13 @@
     });
   }
 
-  /* ---------- Python ---------- */
-  let pyP = null;
+  /* ---------- Python (runs in a Web Worker so it can be stopped) ---------- */
+  let pyP = null; // main-thread Pyodide, only used as a SQL fallback
   function getPy(onStatus) {
     if (!pyP) pyP = (async () => {
       onStatus && onStatus('Loading Python (about 10 MB, first time only)…');
       if (!window.loadPyodide) await loadScript(PYODIDE + 'pyodide.js');
-      const py = await window.loadPyodide({ indexURL: PYODIDE });
-      py.FS.writeFile('cafe.csv', window.CAFE_CSV);
-      py.runPython("import os\nos.environ['MPLBACKEND']='agg'");
-      return py;
+      return window.loadPyodide({ indexURL: PYODIDE });
     })().catch(e => { pyP = null; throw e; });
     return pyP;
   }
@@ -54,35 +51,71 @@ if 'matplotlib.pyplot' in sys.modules:
     _p.close('all')
 _imgs
 `;
-
-  async function runPython(code, chk, onStatus) {
-    const py = await getPy(onStatus);
-    onStatus && onStatus('Preparing packages…');
-    const need = code + '\n' + (chk && /_df|pd\./.test(chk) ? 'import pandas' : '') + (chk && /_has|_title|_labels/.test(chk) ? '\nimport matplotlib' : '');
+  const WORKER_SRC = `
+importScripts(${JSON.stringify(PYODIDE)} + 'pyodide.js');
+let py = null;
+const PRELUDE = ${JSON.stringify(PRELUDE)}, FIGS = ${JSON.stringify(FIGS)};
+self.onmessage = async (e) => {
+  const { code, chk, csv } = e.data;
+  try {
+    if (!py) {
+      postMessage({ status: 'Loading Python (about 10 MB, first time only)…' });
+      py = await loadPyodide({ indexURL: ${JSON.stringify(PYODIDE)} });
+      py.FS.writeFile('cafe.csv', csv);
+      py.runPython("import os\\nos.environ['MPLBACKEND']='agg'");
+    }
+    postMessage({ status: 'Preparing packages…' });
+    const need = code + '\\n' + (chk && /_df|pd\\./.test(chk) ? 'import pandas' : '') + (chk && /_has|_title|_labels/.test(chk) ? '\\nimport matplotlib' : '');
     await py.loadPackagesFromImports(need);
-    onStatus && onStatus('Running…');
+    postMessage({ status: 'Running…' });
     let out = '';
-    py.setStdout({ batched: s => { out += s + '\n'; } });
-    py.setStderr({ batched: s => { out += s + '\n'; } });
+    py.setStdout({ batched: s => { out += s + '\\n'; } });
+    py.setStderr({ batched: s => { out += s + '\\n'; } });
     const ns = py.globals.get('dict')();
     let error = null, pass = null, imgs = [];
-    try {
-      await py.runPythonAsync(code, { globals: ns });
-    } catch (e) {
-      const lines = String(e.message || e).trim().split('\n');
+    try { await py.runPythonAsync(code, { globals: ns }); }
+    catch (err) {
+      const lines = String(err.message || err).trim().split('\\n');
       const i = lines.findIndex(l => l.includes('File "<exec>"'));
-      error = (i >= 0 ? lines.slice(i) : lines.slice(-3)).join('\n').replace(/File "<exec>", /g, '');
+      error = (i >= 0 ? lines.slice(i) : lines.slice(-3)).join('\\n').replace(/File "<exec>", /g, '');
     }
     if (!error && chk) {
       try {
         py.runPython(PRELUDE, { globals: ns });
-        if (/_df|pd\./.test(chk)) py.runPython("import pandas as pd\n_df = pd.read_csv('cafe.csv')", { globals: ns });
+        if (/_df|pd\\./.test(chk)) py.runPython("import pandas as pd\\n_df = pd.read_csv('cafe.csv')", { globals: ns });
         pass = !!py.runPython('bool(' + chk + ')', { globals: ns });
-      } catch (e) { pass = false; }
+      } catch (err) { pass = false; }
     }
-    try { const r = py.runPython(FIGS, { globals: ns }); imgs = r.toJs(); r.destroy && r.destroy(); } catch (e) { }
+    try { const r = py.runPython(FIGS, { globals: ns }); imgs = r.toJs(); r.destroy && r.destroy(); } catch (err) { }
     ns.destroy && ns.destroy();
-    return { out, error, pass, imgs };
+    postMessage({ done: true, out, error, pass, imgs });
+  } catch (err) {
+    py = null;
+    postMessage({ done: true, fatal: 'Python could not start: ' + (err.message || err) + ' — check your internet connection.' });
+  }
+};`;
+  let worker = null, pending = null;
+  const LIMIT = 60000;
+  function stopPython(reason) {
+    if (worker) { worker.terminate(); worker = null; }
+    if (pending) { const p = pending; pending = null; clearTimeout(p.timer); p.resolve({ out: '', error: reason || 'Stopped. Your code was not finished. (If it was a loop, check that it can end.)', pass: false, imgs: [] }); }
+  }
+  function runPython(code, chk, onStatus) {
+    if (pending) stopPython();
+    if (!worker) {
+      worker = new Worker(URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' })));
+      worker.onmessage = e => {
+        const d = e.data; if (!pending) return;
+        if (d.status) { pending.onStatus && pending.onStatus(d.status); if (d.status === 'Running…') { clearTimeout(pending.timer); pending.timer = setTimeout(() => stopPython('Stopped after 60 seconds. Does your code have a loop that never ends?'), LIMIT); } return; }
+        const p = pending; pending = null; clearTimeout(p.timer);
+        if (d.fatal) { worker && worker.terminate(); worker = null; p.reject(new Error(d.fatal)); } else p.resolve(d);
+      };
+      worker.onerror = e => { const p = pending; pending = null; if (worker) { worker.terminate(); worker = null; } if (p) { clearTimeout(p.timer); p.reject(new Error('Python could not start (' + (e.message || 'worker error') + ').')); } };
+    }
+    return new Promise((resolve, reject) => {
+      pending = { resolve, reject, onStatus, timer: null };
+      worker.postMessage({ code, chk, csv: window.CAFE_CSV });
+    });
   }
 
   /* ---------- SQL ---------- */
@@ -184,5 +217,5 @@ json.dumps(_last)`);
     return a;
   }
 
-  window.MGRun = { runPython, runSql, sameResult, aggregate, getPy, getSql };
+  window.MGRun = { runPython, stopPython, runSql, sameResult, aggregate, getPy, getSql };
 })();
